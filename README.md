@@ -1,0 +1,107 @@
+# Finz
+
+Personal finance for India: Safe-to-Spend, savings floors, bank check-ins, FDs/RDs, and a separate net-worth view for INR and USD holdings.
+
+Phase 1 is a monorepo:
+
+- `backend/` — Go REST API built with [Huma v2](https://huma.rocks) (OpenAPI 3.1) plus an MCP server for AI agents
+- `ios/` — Universal SwiftUI app for iOS 17+ and iPadOS 17+
+
+All money is stored as integer minor units (paise for INR, cents for USD). Dates use `Asia/Kolkata`.
+
+## Safe-to-Spend
+
+```
+Safe-to-Spend = sum(accounts with include_in_safe_to_spend) − current savings floor
+```
+
+Locked savings, FDs/RDs, brokerage cash, and credit-card statement bills stay out of that number. Changing the floor is a dated `floor_changes` event, never booked as income.
+
+## Run the backend
+
+Requires Go 1.26+.
+
+```bash
+cd backend
+export FINZ_API_TOKEN=dev-local-token   # optional; otherwise a token is generated into backend/data/api_token
+go run ./cmd/finz --seed
+```
+
+The server listens on `:8080`.
+
+| Surface | URL |
+| --- | --- |
+| Health | `GET /healthz` |
+| OpenAPI 3.1 | `GET /openapi.json` |
+| Docs | `GET /docs` |
+| REST | `/v1/...` with `Authorization: Bearer <token>` |
+| MCP | `POST /mcp` with the same bearer token |
+
+Useful REST routes: `/v1/dashboard`, `/v1/accounts`, `/v1/transactions`, `/v1/checkins/preview`, `/v1/checkins`, `/v1/floor`, `/v1/affordability-check`, `/v1/commitments`, `/v1/savings-goals`, `/v1/deposits`, `/v1/holdings`, `/v1/fx-rates`, `/v1/net-worth`, `/v1/dev/seed`.
+
+```bash
+# Dashboard
+curl -s http://127.0.0.1:8080/v1/dashboard -H "Authorization: Bearer dev-local-token"
+
+# MCP tool list
+curl -s http://127.0.0.1:8080/mcp \
+  -H "Authorization: Bearer dev-local-token" \
+  -H "Content-Type: application/json" \
+  -H "Accept: application/json, text/event-stream" \
+  -d '{"jsonrpc":"2.0","id":1,"method":"tools/list","params":{}}'
+```
+
+### MCP tools
+
+`get_dashboard`, `get_safe_to_spend`, `add_transaction`, `update_transaction`, `list_transactions`, `preview_bank_checkin`, `commit_bank_checkin`, `update_savings_floor`, `check_affordability`, `get_net_worth`, `list_deposits`, `list_commitments`.
+
+Point any Streamable HTTP MCP client at `http://127.0.0.1:8080/mcp` and send the bearer token.
+
+### Tests
+
+```bash
+cd backend
+go test ./...
+```
+
+SQLite runs in WAL mode via `modernc.org/sqlite`. `DATABASE_URL` is reserved so a Postgres store can replace SQLite later. Broker sync for Zerodha Kite Connect Personal and INDmoney is a Phase 2 adapter in `backend/internal/providers`.
+
+## Run the iOS / iPadOS app
+
+1. Start the backend as above.
+2. Open `ios/Finz.xcodeproj` in Xcode.
+3. Choose an iPhone or iPad simulator and run **Finz**.
+
+The Simulator defaults to `http://127.0.0.1:8080`. In **Settings**, paste the API token (`dev-local-token` if you set `FINZ_API_TOKEN`). If the backend is unreachable, the app falls back to mock preview data.
+
+Regenerate the Xcode project after editing `ios/project.yml`:
+
+```bash
+cd ios
+xcodegen generate
+```
+
+Build from the command line:
+
+```bash
+cd ios
+xcodebuild -project Finz.xcodeproj -scheme Finz \
+  -destination 'platform=iOS Simulator,name=iPhone 17' \
+  -configuration Debug build
+```
+
+iPhone uses a tab bar and Quick Add. iPad uses a `NavigationSplitView` sidebar with multi-column dashboard, deposit, and holdings layouts.
+
+## Environment
+
+| Variable | Purpose |
+| --- | --- |
+| `FINZ_ADDR` | Listen address, default `:8080` |
+| `FINZ_API_TOKEN` | Bearer token. Generated on first run if unset |
+| `FINZ_DATA_DIR` | SQLite + token directory, default `backend/data` |
+| `DATABASE_URL` | `sqlite://path` today; Postgres later |
+| `FINZ_DEV=0` | Disable `POST /v1/dev/seed` |
+
+## License
+
+Finz is released under the [MIT License](LICENSE). Copyright (c) 2026 Yuvraj Biswal.

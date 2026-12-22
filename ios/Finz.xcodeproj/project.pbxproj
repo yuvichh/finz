@@ -1,0 +1,490 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {
+	};
+	objectVersion = 77;
+	objects = {
+
+/* Begin PBXBuildFile section */
+		01F97A0FDE98232DE48012CF /* MoneyFormat.swift in Sources */ = {isa = PBXBuildFile; fileRef = 59CBEF69425CEDBE3D752963 /* MoneyFormat.swift */; };
+		0AB4D056995188D0DDC809E4 /* RootView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3FDD45D25ECB69D3F66816BD /* RootView.swift */; };
+		0DF00F265DC5B1702D695087 /* FloorSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0EAC2D872D7BDB71682742E /* FloorSheet.swift */; };
+		1D7B5AB5F32C21F42552C9B3 /* CheckInSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = 350A9439225C7CEAD083B8BA /* CheckInSheet.swift */; };
+		463CED4790046520D1B6D097 /* PlanView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B9F05A20E954AFA5E2773A44 /* PlanView.swift */; };
+		583BC93500407E8C99A3DF5F /* HomeView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B916C6CD26DFB6F51D405608 /* HomeView.swift */; };
+		8AB9F2040D836B7E8747C6F3 /* APIClient.swift in Sources */ = {isa = PBXBuildFile; fileRef = 609FF4BF7F5570298E15F7FB /* APIClient.swift */; };
+		92847C1DE6BC71D99FB62D4D /* APIModels.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2C2FD805B45C827432AEA542 /* APIModels.swift */; };
+		935A06089995EA81F9D15AF2 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = A52F08974D2B54660697A3E7 /* Assets.xcassets */; };
+		9787FEFFBF91C3156A6DF4CB /* AffordabilitySheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = 567E3BE8CEBE1DE18966B495 /* AffordabilitySheet.swift */; };
+		AA1B9657C1840AC05301C3F6 /* FinzStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = B6A128B259A030D265151CF8 /* FinzStore.swift */; };
+		AB9CCAB69EEBE2A5812ED7E2 /* TransactionRow.swift in Sources */ = {isa = PBXBuildFile; fileRef = 938BE8F713091B0DE7C2127E /* TransactionRow.swift */; };
+		AF71933C923F8483AEE36714 /* QuickAddSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA314210B81E179279860D44 /* QuickAddSheet.swift */; };
+		B0D5CDDDAF286849EF2B74DB /* SettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 72059C070773696639D70EBD /* SettingsView.swift */; };
+		B5680EEAD7FBC1482045C23D /* NetWorthView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 95A2C143321B1DAB69FA6BB5 /* NetWorthView.swift */; };
+		D13BDD0D5B60AFE800FC6806 /* SpendsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0E1D8BAA7E269757B63BEC33 /* SpendsView.swift */; };
+		DB3CF294C469CC81BCF12099 /* FinzApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 32B5B8ABB7BBFFFD270B4F05 /* FinzApp.swift */; };
+		DC1D6DBE1B8F34A0D6474775 /* MockData.swift in Sources */ = {isa = PBXBuildFile; fileRef = 27AEEE2DF692F8877E235A77 /* MockData.swift */; };
+		ECA2A3B284F9E870483C244F /* FinzTheme.swift in Sources */ = {isa = PBXBuildFile; fileRef = 95F2854A9EFF8A6260CB964B /* FinzTheme.swift */; };
+/* End PBXBuildFile section */
+
+/* Begin PBXFileReference section */
+		0E1D8BAA7E269757B63BEC33 /* SpendsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SpendsView.swift; sourceTree = "<group>"; };
+		27AEEE2DF692F8877E235A77 /* MockData.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MockData.swift; sourceTree = "<group>"; };
+		2C2FD805B45C827432AEA542 /* APIModels.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = APIModels.swift; sourceTree = "<group>"; };
+		2DDE7D69D265918CEE350BC2 /* Finz.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = Finz.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		32B5B8ABB7BBFFFD270B4F05 /* FinzApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FinzApp.swift; sourceTree = "<group>"; };
+		350A9439225C7CEAD083B8BA /* CheckInSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CheckInSheet.swift; sourceTree = "<group>"; };
+		3FDD45D25ECB69D3F66816BD /* RootView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RootView.swift; sourceTree = "<group>"; };
+		567E3BE8CEBE1DE18966B495 /* AffordabilitySheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AffordabilitySheet.swift; sourceTree = "<group>"; };
+		59CBEF69425CEDBE3D752963 /* MoneyFormat.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MoneyFormat.swift; sourceTree = "<group>"; };
+		609FF4BF7F5570298E15F7FB /* APIClient.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = APIClient.swift; sourceTree = "<group>"; };
+		72059C070773696639D70EBD /* SettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsView.swift; sourceTree = "<group>"; };
+		938BE8F713091B0DE7C2127E /* TransactionRow.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TransactionRow.swift; sourceTree = "<group>"; };
+		95A2C143321B1DAB69FA6BB5 /* NetWorthView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NetWorthView.swift; sourceTree = "<group>"; };
+		95F2854A9EFF8A6260CB964B /* FinzTheme.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FinzTheme.swift; sourceTree = "<group>"; };
+		A52F08974D2B54660697A3E7 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
+		AA314210B81E179279860D44 /* QuickAddSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = QuickAddSheet.swift; sourceTree = "<group>"; };
+		B6A128B259A030D265151CF8 /* FinzStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FinzStore.swift; sourceTree = "<group>"; };
+		B916C6CD26DFB6F51D405608 /* HomeView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HomeView.swift; sourceTree = "<group>"; };
+		B9F05A20E954AFA5E2773A44 /* PlanView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PlanView.swift; sourceTree = "<group>"; };
+		C0EAC2D872D7BDB71682742E /* FloorSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FloorSheet.swift; sourceTree = "<group>"; };
+/* End PBXFileReference section */
+
+/* Begin PBXGroup section */
+		1AF4EF5BBF30218DDD540352 /* Views */ = {
+			isa = PBXGroup;
+			children = (
+				B94D5A69FE31E86AF09B9271 /* Home */,
+				5BD87B4C65A2E39AC3F1DAE4 /* NetWorth */,
+				9783EA17FCAA53D0A4AB3F74 /* Plan */,
+				765B17842E79B6013FD49CF9 /* Settings */,
+				4DAAAD9D8F29B187DC44E9F7 /* Shared */,
+				87D352B0DDEF2DA9C2F8BFBF /* Spends */,
+			);
+			path = Views;
+			sourceTree = "<group>";
+		};
+		40DC8D1138F87AD24944FE81 /* Products */ = {
+			isa = PBXGroup;
+			children = (
+				2DDE7D69D265918CEE350BC2 /* Finz.app */,
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
+		4303B45D1BD01235E1E9A0CB /* Models */ = {
+			isa = PBXGroup;
+			children = (
+				2C2FD805B45C827432AEA542 /* APIModels.swift */,
+				59CBEF69425CEDBE3D752963 /* MoneyFormat.swift */,
+			);
+			path = Models;
+			sourceTree = "<group>";
+		};
+		4DAAAD9D8F29B187DC44E9F7 /* Shared */ = {
+			isa = PBXGroup;
+			children = (
+				938BE8F713091B0DE7C2127E /* TransactionRow.swift */,
+			);
+			path = Shared;
+			sourceTree = "<group>";
+		};
+		5BD87B4C65A2E39AC3F1DAE4 /* NetWorth */ = {
+			isa = PBXGroup;
+			children = (
+				95A2C143321B1DAB69FA6BB5 /* NetWorthView.swift */,
+			);
+			path = NetWorth;
+			sourceTree = "<group>";
+		};
+		73B4C4C276D21094F516749F = {
+			isa = PBXGroup;
+			children = (
+				9AC074CFFF41423D9D75E863 /* Finz */,
+				40DC8D1138F87AD24944FE81 /* Products */,
+			);
+			sourceTree = "<group>";
+		};
+		765B17842E79B6013FD49CF9 /* Settings */ = {
+			isa = PBXGroup;
+			children = (
+				72059C070773696639D70EBD /* SettingsView.swift */,
+			);
+			path = Settings;
+			sourceTree = "<group>";
+		};
+		7AA96788BD2FF4E58A66D72E /* App */ = {
+			isa = PBXGroup;
+			children = (
+				32B5B8ABB7BBFFFD270B4F05 /* FinzApp.swift */,
+				3FDD45D25ECB69D3F66816BD /* RootView.swift */,
+			);
+			path = App;
+			sourceTree = "<group>";
+		};
+		87D352B0DDEF2DA9C2F8BFBF /* Spends */ = {
+			isa = PBXGroup;
+			children = (
+				AA314210B81E179279860D44 /* QuickAddSheet.swift */,
+				0E1D8BAA7E269757B63BEC33 /* SpendsView.swift */,
+			);
+			path = Spends;
+			sourceTree = "<group>";
+		};
+		9783EA17FCAA53D0A4AB3F74 /* Plan */ = {
+			isa = PBXGroup;
+			children = (
+				B9F05A20E954AFA5E2773A44 /* PlanView.swift */,
+			);
+			path = Plan;
+			sourceTree = "<group>";
+		};
+		9AC074CFFF41423D9D75E863 /* Finz */ = {
+			isa = PBXGroup;
+			children = (
+				A52F08974D2B54660697A3E7 /* Assets.xcassets */,
+				7AA96788BD2FF4E58A66D72E /* App */,
+				4303B45D1BD01235E1E9A0CB /* Models */,
+				C7D731474EB9F1951629FB18 /* Networking */,
+				A94F13EAB9BE18E3A100FC8A /* Preview */,
+				A7C6339C61027EADA8D9E330 /* Theme */,
+				1AF4EF5BBF30218DDD540352 /* Views */,
+			);
+			path = Finz;
+			sourceTree = "<group>";
+		};
+		A7C6339C61027EADA8D9E330 /* Theme */ = {
+			isa = PBXGroup;
+			children = (
+				95F2854A9EFF8A6260CB964B /* FinzTheme.swift */,
+			);
+			path = Theme;
+			sourceTree = "<group>";
+		};
+		A94F13EAB9BE18E3A100FC8A /* Preview */ = {
+			isa = PBXGroup;
+			children = (
+				27AEEE2DF692F8877E235A77 /* MockData.swift */,
+			);
+			path = Preview;
+			sourceTree = "<group>";
+		};
+		B94D5A69FE31E86AF09B9271 /* Home */ = {
+			isa = PBXGroup;
+			children = (
+				567E3BE8CEBE1DE18966B495 /* AffordabilitySheet.swift */,
+				350A9439225C7CEAD083B8BA /* CheckInSheet.swift */,
+				C0EAC2D872D7BDB71682742E /* FloorSheet.swift */,
+				B916C6CD26DFB6F51D405608 /* HomeView.swift */,
+			);
+			path = Home;
+			sourceTree = "<group>";
+		};
+		C7D731474EB9F1951629FB18 /* Networking */ = {
+			isa = PBXGroup;
+			children = (
+				609FF4BF7F5570298E15F7FB /* APIClient.swift */,
+				B6A128B259A030D265151CF8 /* FinzStore.swift */,
+			);
+			path = Networking;
+			sourceTree = "<group>";
+		};
+/* End PBXGroup section */
+
+/* Begin PBXNativeTarget section */
+		F85BD72A61B93F4C95BE0A4F /* Finz */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 2C948401851FC1B6B53FB8F3 /* Build configuration list for PBXNativeTarget "Finz" */;
+			buildPhases = (
+				92D08096751737162F6BAD34 /* Sources */,
+				91591F7B713C97247176C4F3 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = Finz;
+			packageProductDependencies = (
+			);
+			productName = Finz;
+			productReference = 2DDE7D69D265918CEE350BC2 /* Finz.app */;
+			productType = "com.apple.product-type.application";
+		};
+/* End PBXNativeTarget section */
+
+/* Begin PBXProject section */
+		994CC2C70E30D826690B908E /* Project object */ = {
+			isa = PBXProject;
+			attributes = {
+				BuildIndependentTargetsInParallel = YES;
+				LastUpgradeCheck = 1500;
+				TargetAttributes = {
+					F85BD72A61B93F4C95BE0A4F = {
+						ProvisioningStyle = Automatic;
+					};
+				};
+			};
+			buildConfigurationList = 847088CB51FCF3001518535E /* Build configuration list for PBXProject "Finz" */;
+			developmentRegion = en;
+			hasScannedForEncodings = 0;
+			knownRegions = (
+				Base,
+				en,
+			);
+			mainGroup = 73B4C4C276D21094F516749F;
+			minimizedProjectReferenceProxies = 1;
+			preferredProjectObjectVersion = 77;
+			productRefGroup = 40DC8D1138F87AD24944FE81 /* Products */;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (
+				F85BD72A61B93F4C95BE0A4F /* Finz */,
+			);
+		};
+/* End PBXProject section */
+
+/* Begin PBXResourcesBuildPhase section */
+		91591F7B713C97247176C4F3 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				935A06089995EA81F9D15AF2 /* Assets.xcassets in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXResourcesBuildPhase section */
+
+/* Begin PBXSourcesBuildPhase section */
+		92D08096751737162F6BAD34 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				8AB9F2040D836B7E8747C6F3 /* APIClient.swift in Sources */,
+				92847C1DE6BC71D99FB62D4D /* APIModels.swift in Sources */,
+				9787FEFFBF91C3156A6DF4CB /* AffordabilitySheet.swift in Sources */,
+				1D7B5AB5F32C21F42552C9B3 /* CheckInSheet.swift in Sources */,
+				DB3CF294C469CC81BCF12099 /* FinzApp.swift in Sources */,
+				AA1B9657C1840AC05301C3F6 /* FinzStore.swift in Sources */,
+				ECA2A3B284F9E870483C244F /* FinzTheme.swift in Sources */,
+				0DF00F265DC5B1702D695087 /* FloorSheet.swift in Sources */,
+				583BC93500407E8C99A3DF5F /* HomeView.swift in Sources */,
+				DC1D6DBE1B8F34A0D6474775 /* MockData.swift in Sources */,
+				01F97A0FDE98232DE48012CF /* MoneyFormat.swift in Sources */,
+				B5680EEAD7FBC1482045C23D /* NetWorthView.swift in Sources */,
+				463CED4790046520D1B6D097 /* PlanView.swift in Sources */,
+				AF71933C923F8483AEE36714 /* QuickAddSheet.swift in Sources */,
+				0AB4D056995188D0DDC809E4 /* RootView.swift in Sources */,
+				B0D5CDDDAF286849EF2B74DB /* SettingsView.swift in Sources */,
+				D13BDD0D5B60AFE800FC6806 /* SpendsView.swift in Sources */,
+				AB9CCAB69EEBE2A5812ED7E2 /* TransactionRow.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXSourcesBuildPhase section */
+
+/* Begin XCBuildConfiguration section */
+		1E77B7307205610D5BB91795 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CODE_SIGN_IDENTITY = "iPhone Developer";
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				ENABLE_USER_SCRIPT_SANDBOXING = YES;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = Finz/Info.plist;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = dev.finz.app;
+				PRODUCT_NAME = Finz;
+				SDKROOT = iphoneos;
+				SUPPORTS_MAC_DESIGNED_FOR_IPHONE_IPAD = NO;
+				SUPPORTS_XR_DESIGNED_FOR_IPHONE_IPAD = NO;
+				SWIFT_STRICT_CONCURRENCY = minimal;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Release;
+		};
+		71D8F36AB98D9C03860F26B8 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++14";
+				CLANG_CXX_LIBRARY = "libc++";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				COPY_PHASE_STRIP = NO;
+				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+				ENABLE_NS_ASSERTIONS = NO;
+				ENABLE_PREVIEWS = YES;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu11;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				MTL_ENABLE_DEBUG_INFO = NO;
+				MTL_FAST_MATH = YES;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SUPPORTS_MAC_DESIGNED_FOR_IPHONE_IPAD = NO;
+				SWIFT_COMPILATION_MODE = wholemodule;
+				SWIFT_OPTIMIZATION_LEVEL = "-O";
+				SWIFT_VERSION = 5.9;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Release;
+		};
+		8D081D14A3D162FDA07AAA1F /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CODE_SIGN_IDENTITY = "iPhone Developer";
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				ENABLE_USER_SCRIPT_SANDBOXING = YES;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = Finz/Info.plist;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = dev.finz.app;
+				PRODUCT_NAME = Finz;
+				SDKROOT = iphoneos;
+				SUPPORTS_MAC_DESIGNED_FOR_IPHONE_IPAD = NO;
+				SUPPORTS_XR_DESIGNED_FOR_IPHONE_IPAD = NO;
+				SWIFT_STRICT_CONCURRENCY = minimal;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Debug;
+		};
+		E8EFCEC25BAB10AA9E972F43 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++14";
+				CLANG_CXX_LIBRARY = "libc++";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				COPY_PHASE_STRIP = NO;
+				DEBUG_INFORMATION_FORMAT = dwarf;
+				ENABLE_PREVIEWS = YES;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				ENABLE_TESTABILITY = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu11;
+				GCC_DYNAMIC_NO_PIC = NO;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_OPTIMIZATION_LEVEL = 0;
+				GCC_PREPROCESSOR_DEFINITIONS = (
+					"$(inherited)",
+					"DEBUG=1",
+				);
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
+				MTL_FAST_MATH = YES;
+				ONLY_ACTIVE_ARCH = YES;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SUPPORTS_MAC_DESIGNED_FOR_IPHONE_IPAD = NO;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG;
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+				SWIFT_VERSION = 5.9;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Debug;
+		};
+/* End XCBuildConfiguration section */
+
+/* Begin XCConfigurationList section */
+		2C948401851FC1B6B53FB8F3 /* Build configuration list for PBXNativeTarget "Finz" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				8D081D14A3D162FDA07AAA1F /* Debug */,
+				1E77B7307205610D5BB91795 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+		847088CB51FCF3001518535E /* Build configuration list for PBXProject "Finz" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				E8EFCEC25BAB10AA9E972F43 /* Debug */,
+				71D8F36AB98D9C03860F26B8 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+/* End XCConfigurationList section */
+	};
+	rootObject = 994CC2C70E30D826690B908E /* Project object */;
+}

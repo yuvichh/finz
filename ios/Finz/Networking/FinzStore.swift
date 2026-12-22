@@ -1,0 +1,555 @@
+import Foundation
+import SwiftUI
+
+@MainActor
+final class FinzStore: ObservableObject {
+    @Published var baseURLString: String
+    @Published var apiToken: String
+    @Published var forceMock: Bool
+
+    @Published var usingMock = true
+    @Published var isLoading = false
+    @Published var statusMessage: String?
+    @Published var lastError: String?
+
+    @Published var dashboard: Dashboard?
+    @Published var accounts: [Account] = []
+    @Published var transactions: [Transaction] = []
+    @Published var commitments: [Commitment] = []
+    @Published var goals: [SavingsGoal] = []
+    @Published var deposits: [Deposit] = []
+    @Published var holdings: [Holding] = []
+    @Published var floor: FloorState?
+    @Published var netWorth: NetWorth?
+    @Published var fx: FXRate?
+    @Published var remoteSettings: AppSettingsPayload?
+
+    @Published var selectedMonth: String = IST.monthString()
+    @Published var searchText = ""
+    @Published var categoryFilter: String?
+    @Published var typeFilter: String?
+
+    private var mock = MockEngine()
+    private let defaults = UserDefaults.standard
+
+    init() {
+        baseURLString = defaults.string(forKey: "finz.baseURL") ?? "http://127.0.0.1:8080"
+        apiToken = defaults.string(forKey: "finz.token") ?? ""
+        forceMock = defaults.bool(forKey: "finz.forceMock")
+        applyMock()
+    }
+
+    var client: APIClient? {
+        guard let url = URL(string: baseURLString.trimmingCharacters(in: .whitespacesAndNewlines)),
+              url.scheme != nil else { return nil }
+        return APIClient(baseURL: url, token: apiToken)
+    }
+
+    var spendAccounts: [Account] {
+        accounts.filter { $0.accountType == .bank || $0.accountType == .cash }
+    }
+
+    var filteredTransactions: [Transaction] {
+        transactions.filter { txn in
+            if let categoryFilter, !categoryFilter.isEmpty, txn.category != categoryFilter { return false }
+            if let typeFilter, !typeFilter.isEmpty, txn.type != typeFilter { return false }
+            if searchText.isEmpty { return true }
+            let hay = "\(txn.category ?? "") \(txn.note ?? "") \(accountName(txn.accountId))".lowercased()
+            return hay.contains(searchText.lowercased())
+        }
+        .sorted { ($0.occurredOn ?? "") > ($1.occurredOn ?? "") }
+    }
+
+    func persistSettings() {
+        defaults.set(baseURLString, forKey: "finz.baseURL")
+        defaults.set(apiToken, forKey: "finz.token")
+        defaults.set(forceMock, forKey: "finz.forceMock")
+    }
+
+    func accountName(_ id: String?) -> String {
+        accounts.first(where: { $0.id == id })?.displayName ?? "Account"
+    }
+
+    func bootstrap() async {
+        persistSettings()
+        if forceMock {
+            applyMock()
+            statusMessage = "Offline preview is on. Showing mock data."
+            return
+        }
+        await refreshAll()
+    }
+
+    func refreshAll() async {
+        isLoading = true
+        lastError = nil
+        defer { isLoading = false }
+
+        if forceMock {
+            applyMock()
+            return
+        }
+
+        guard let client else {
+            fallbackToMock("Enter a valid backend URL.")
+            return
+        }
+
+        do {
+            try await client.health()
+            async let dash = client.dashboard()
+            async let acc = client.accounts()
+            async let tx = client.transactions(month: selectedMonth, accountId: nil, category: nil, type: nil)
+            async let cmt = client.commitments(month: selectedMonth)
+            async let g = client.savingsGoals()
+            async let d = client.deposits()
+            async let h = client.holdings()
+            async let fl = client.floor()
+            async let nw = client.netWorth()
+            async let fxRate = client.fxRates()
+            async let st = client.settings()
+
+            dashboard = try await dash
+            accounts = try await acc
+            transactions = try await tx
+            commitments = try await cmt
+            goals = try await g
+            deposits = try await d
+            holdings = try await h
+            floor = try await fl
+            netWorth = try await nw
+            fx = try await fxRate
+            remoteSettings = try await st
+            usingMock = false
+            statusMessage = nil
+        } catch {
+            fallbackToMock(error.localizedDescription)
+        }
+    }
+
+    func refreshTransactions() async {
+        if usingMock {
+            transactions = mock.snapshot.transactions.filter { ($0.occurredOn ?? "").hasPrefix(selectedMonth) }
+            return
+        }
+        guard let client else { return }
+        do {
+            transactions = try await client.transactions(month: selectedMonth, accountId: nil, category: categoryFilter, type: typeFilter)
+        } catch {
+            lastError = error.localizedDescription
+        }
+    }
+
+    func saveTransaction(_ write: TransactionWrite, existingId: String?) async {
+        if usingMock {
+            _ = mock.applyTransaction(write, existingId: existingId)
+            applyMock()
+            return
+        }
+        guard let client else { return }
+        do {
+            if let existingId {
+                _ = try await client.updateTransaction(id: existingId, write)
+            } else {
+                _ = try await client.createTransaction(write)
+            }
+            await refreshAll()
+        } catch {
+            lastError = error.localizedDescription
+        }
+    }
+
+    func deleteTransaction(_ id: String) async {
+        if usingMock {
+            mock.deleteTransaction(id: id)
+            applyMock()
+            return
+        }
+        guard let client else { return }
+        do {
+            try await client.deleteTransaction(id: id)
+            await refreshAll()
+        } catch {
+            lastError = error.localizedDescription
+        }
+    }
+
+    func previewCheckin(_ request: CheckinRequest) async -> CheckinPreview? {
+        if usingMock { return mock.previewCheckin(request) }
+        guard let client else { return mock.previewCheckin(request) }
+        do {
+            return try await client.previewCheckin(request)
+        } catch {
+            lastError = error.localizedDescription
+            return mock.previewCheckin(request)
+        }
+    }
+
+    func commitCheckin(_ request: CheckinRequest) async {
+        if usingMock {
+            _ = mock.commitCheckin(request)
+            applyMock()
+            return
+        }
+        guard let client else { return }
+        do {
+            try await client.commitCheckin(request)
+            await refreshAll()
+        } catch {
+            lastError = error.localizedDescription
+        }
+    }
+
+    func updateFloor(amount: Int64, reason: String) async {
+        let write = FloorWrite(newAmountMinor: amount, reason: reason, date: IST.todayString())
+        if usingMock {
+            mock.applyFloor(write)
+            applyMock()
+            return
+        }
+        guard let client else { return }
+        do {
+            floor = try await client.updateFloor(write)
+            await refreshAll()
+        } catch {
+            lastError = error.localizedDescription
+        }
+    }
+
+    func checkAffordability(amount: Int64, accountId: String?) async -> AffordabilityResult? {
+        if usingMock { return mock.affordability(amount: amount) }
+        guard let client else { return mock.affordability(amount: amount) }
+        do {
+            return try await client.affordability(AffordabilityRequest(amountMinor: amount, accountId: accountId))
+        } catch {
+            lastError = error.localizedDescription
+            return mock.affordability(amount: amount)
+        }
+    }
+
+    func payCommitment(_ id: String) async {
+        if usingMock {
+            if let idx = mock.snapshot.commitments.firstIndex(where: { $0.id == id }) {
+                mock.snapshot.commitments[idx].paidThisMonth = true
+            }
+            applyMock()
+            return
+        }
+        guard let client else { return }
+        do {
+            try await client.payCommitment(id: id, month: selectedMonth)
+            await refreshAll()
+        } catch {
+            lastError = error.localizedDescription
+        }
+    }
+
+    func saveAccount(_ write: AccountWrite, existingId: String?) async {
+        if usingMock {
+            if let existingId, let idx = mock.snapshot.accounts.firstIndex(where: { $0.id == existingId }) {
+                mock.snapshot.accounts[idx].name = write.name
+                mock.snapshot.accounts[idx].type = write.type
+                mock.snapshot.accounts[idx].institution = write.institution
+                mock.snapshot.accounts[idx].currency = write.currency
+                mock.snapshot.accounts[idx].balanceMinor = write.balanceMinor
+                mock.snapshot.accounts[idx].includeInSafeToSpend = write.includeInSafeToSpend
+                mock.snapshot.accounts[idx].statementDay = write.statementDay
+                mock.snapshot.accounts[idx].dueDay = write.dueDay
+                mock.snapshot.accounts[idx].notes = write.notes
+            } else {
+                mock.snapshot.accounts.append(
+                    Account(
+                        name: write.name,
+                        type: write.type,
+                        institution: write.institution,
+                        currency: write.currency,
+                        balanceMinor: write.balanceMinor,
+                        includeInSafeToSpend: write.includeInSafeToSpend,
+                        statementDay: write.statementDay,
+                        dueDay: write.dueDay,
+                        notes: write.notes
+                    )
+                )
+            }
+            applyMock()
+            return
+        }
+        guard let client else { return }
+        do {
+            if let existingId {
+                _ = try await client.updateAccount(id: existingId, write)
+            } else {
+                _ = try await client.createAccount(write)
+            }
+            await refreshAll()
+        } catch {
+            lastError = error.localizedDescription
+        }
+    }
+
+    func deleteAccount(_ id: String) async {
+        if usingMock {
+            mock.snapshot.accounts.removeAll { $0.id == id }
+            applyMock()
+            return
+        }
+        guard let client else { return }
+        do {
+            try await client.deleteAccount(id: id)
+            await refreshAll()
+        } catch {
+            lastError = error.localizedDescription
+        }
+    }
+
+    func saveCommitment(_ write: CommitmentWrite, existingId: String?) async {
+        if usingMock {
+            if let existingId, let idx = mock.snapshot.commitments.firstIndex(where: { $0.id == existingId }) {
+                mock.snapshot.commitments[idx].name = write.name
+                mock.snapshot.commitments[idx].kind = write.kind
+                mock.snapshot.commitments[idx].amountMinor = write.amountMinor
+                mock.snapshot.commitments[idx].dueDay = write.dueDay
+                mock.snapshot.commitments[idx].remainingInstallments = write.remainingInstallments
+                mock.snapshot.commitments[idx].accountId = write.accountId
+                mock.snapshot.commitments[idx].category = write.category
+                mock.snapshot.commitments[idx].active = write.active
+            } else {
+                mock.snapshot.commitments.append(
+                    Commitment(
+                        name: write.name,
+                        kind: write.kind,
+                        amountMinor: write.amountMinor,
+                        dueDay: write.dueDay,
+                        remainingInstallments: write.remainingInstallments,
+                        accountId: write.accountId,
+                        category: write.category,
+                        active: write.active,
+                        paidThisMonth: false
+                    )
+                )
+            }
+            applyMock()
+            return
+        }
+        guard let client else { return }
+        do {
+            if let existingId {
+                _ = try await client.updateCommitment(id: existingId, write)
+            } else {
+                _ = try await client.createCommitment(write)
+            }
+            await refreshAll()
+        } catch {
+            lastError = error.localizedDescription
+        }
+    }
+
+    func saveGoal(_ write: SavingsGoalWrite, existingId: String?) async {
+        if usingMock {
+            if let existingId, let idx = mock.snapshot.goals.firstIndex(where: { $0.id == existingId }) {
+                mock.snapshot.goals[idx].name = write.name
+                mock.snapshot.goals[idx].targetAmountMinor = write.targetAmountMinor
+                mock.snapshot.goals[idx].currentSavedMinor = write.currentSavedMinor
+                mock.snapshot.goals[idx].targetDate = write.targetDate
+                mock.snapshot.goals[idx].monthlyContributionMinor = write.monthlyContributionMinor
+            } else {
+                mock.snapshot.goals.append(
+                    SavingsGoal(
+                        name: write.name,
+                        targetAmountMinor: write.targetAmountMinor,
+                        currentSavedMinor: write.currentSavedMinor,
+                        targetDate: write.targetDate,
+                        monthlyContributionMinor: write.monthlyContributionMinor
+                    )
+                )
+            }
+            applyMock()
+            return
+        }
+        guard let client else { return }
+        do {
+            if let existingId {
+                _ = try await client.updateSavingsGoal(id: existingId, write)
+            } else {
+                _ = try await client.createSavingsGoal(write)
+            }
+            await refreshAll()
+        } catch {
+            lastError = error.localizedDescription
+        }
+    }
+
+    func saveDeposit(_ write: DepositWrite, existingId: String?) async {
+        if usingMock {
+            if let existingId, let idx = mock.snapshot.deposits.firstIndex(where: { $0.id == existingId }) {
+                mock.snapshot.deposits[idx].institution = write.institution
+                mock.snapshot.deposits[idx].type = write.type
+                mock.snapshot.deposits[idx].principalMinor = write.principalMinor
+                mock.snapshot.deposits[idx].monthlyInstallmentMinor = write.monthlyInstallmentMinor
+                mock.snapshot.deposits[idx].annualRateBps = write.annualRateBps
+                mock.snapshot.deposits[idx].compoundingPerYear = write.compoundingPerYear
+                mock.snapshot.deposits[idx].startDate = write.startDate
+                mock.snapshot.deposits[idx].maturityDate = write.maturityDate
+                mock.snapshot.deposits[idx].currency = write.currency
+            } else {
+                mock.snapshot.deposits.append(
+                    Deposit(
+                        institution: write.institution,
+                        type: write.type,
+                        principalMinor: write.principalMinor,
+                        monthlyInstallmentMinor: write.monthlyInstallmentMinor,
+                        annualRateBps: write.annualRateBps,
+                        compoundingPerYear: write.compoundingPerYear,
+                        startDate: write.startDate,
+                        maturityDate: write.maturityDate,
+                        accruedValueMinor: write.principalMinor,
+                        maturityValueMinor: write.principalMinor,
+                        currency: write.currency
+                    )
+                )
+            }
+            applyMock()
+            return
+        }
+        guard let client else { return }
+        do {
+            if let existingId {
+                _ = try await client.updateDeposit(id: existingId, write)
+            } else {
+                _ = try await client.createDeposit(write)
+            }
+            await refreshAll()
+        } catch {
+            lastError = error.localizedDescription
+        }
+    }
+
+    func saveHolding(_ write: HoldingWrite, existingId: String?) async {
+        let qty = write.quantity
+        let price = write.latestPriceMinor ?? write.avgBuyPriceMinor
+        let mv = Int64((qty * Double(price)).rounded())
+        let inr: Int64
+        if write.currency.uppercased() == "USD" {
+            let rate = mock.snapshot.fx.rateMicros ?? fx?.rateMicros ?? 83_500_000
+            inr = (mv * rate + 500_000) / 1_000_000
+        } else {
+            inr = mv
+        }
+        if usingMock {
+            if let existingId, let idx = mock.snapshot.holdings.firstIndex(where: { $0.id == existingId }) {
+                mock.snapshot.holdings[idx].broker = write.broker
+                mock.snapshot.holdings[idx].symbol = write.symbol
+                mock.snapshot.holdings[idx].market = write.market
+                mock.snapshot.holdings[idx].quantity = write.quantity
+                mock.snapshot.holdings[idx].avgBuyPriceMinor = write.avgBuyPriceMinor
+                mock.snapshot.holdings[idx].currency = write.currency
+                mock.snapshot.holdings[idx].latestPriceMinor = price
+                mock.snapshot.holdings[idx].marketValueMinor = mv
+                mock.snapshot.holdings[idx].marketValueInrMinor = inr
+            } else {
+                mock.snapshot.holdings.append(
+                    Holding(
+                        broker: write.broker,
+                        symbol: write.symbol,
+                        market: write.market,
+                        quantity: write.quantity,
+                        avgBuyPriceMinor: write.avgBuyPriceMinor,
+                        currency: write.currency,
+                        latestPriceMinor: price,
+                        marketValueMinor: mv,
+                        marketValueInrMinor: inr
+                    )
+                )
+            }
+            applyMock()
+            return
+        }
+        guard let client else { return }
+        do {
+            if let existingId {
+                _ = try await client.updateHolding(id: existingId, write)
+            } else {
+                _ = try await client.createHolding(write)
+            }
+            await refreshAll()
+        } catch {
+            lastError = error.localizedDescription
+        }
+    }
+
+    func updateRemoteSettings(paydayDay: Int) async {
+        if usingMock {
+            mock.snapshot.settings.paydayDay = paydayDay
+            applyMock()
+            return
+        }
+        guard let client else { return }
+        do {
+            remoteSettings = try await client.updateSettings(AppSettingsPayload(paydayDay: paydayDay, timezone: "Asia/Kolkata", currentFloorMinor: remoteSettings?.currentFloorMinor))
+            await refreshAll()
+        } catch {
+            lastError = error.localizedDescription
+        }
+    }
+
+    func updateFX(rateMicros: Int64) async {
+        let body = FXRate(pair: "USDINR", rateMicros: rateMicros, asOf: IST.todayString())
+        if usingMock {
+            mock.snapshot.fx = body
+            applyMock()
+            return
+        }
+        guard let client else { return }
+        do {
+            fx = try await client.updateFXRates(body)
+            await refreshAll()
+        } catch {
+            lastError = error.localizedDescription
+        }
+    }
+
+    func seedBackend() async {
+        guard let client else { return }
+        do {
+            try await client.seed()
+            forceMock = false
+            persistSettings()
+            await refreshAll()
+        } catch {
+            lastError = error.localizedDescription
+        }
+    }
+
+    func testConnection() async -> String {
+        persistSettings()
+        guard let client else { return "Invalid URL" }
+        do {
+            try await client.health()
+            return "Backend is reachable."
+        } catch {
+            return error.localizedDescription
+        }
+    }
+
+    private func fallbackToMock(_ reason: String) {
+        applyMock()
+        usingMock = true
+        statusMessage = "Backend unavailable. Showing mock data so you can keep using Finz."
+        lastError = reason
+    }
+
+    private func applyMock() {
+        usingMock = true
+        accounts = mock.snapshot.accounts
+        transactions = mock.snapshot.transactions.filter { selectedMonth.isEmpty || ($0.occurredOn ?? "").hasPrefix(selectedMonth) }
+        commitments = mock.snapshot.commitments
+        goals = mock.snapshot.goals
+        deposits = mock.snapshot.deposits
+        holdings = mock.snapshot.holdings
+        floor = mock.snapshot.floor
+        fx = mock.snapshot.fx
+        remoteSettings = mock.snapshot.settings
+        dashboard = mock.dashboard()
+        netWorth = mock.netWorth()
+    }
+}
