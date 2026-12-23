@@ -2,12 +2,15 @@ package store
 
 import (
 	"context"
+	"database/sql"
+	"errors"
 
 	"finz/internal/models"
+
+	"github.com/jackc/pgx/v5"
 )
 
-// Store is the persistence boundary. SQLite is the Phase 1 implementation;
-// a Postgres implementation can replace it later via DATABASE_URL.
+// Store is the persistence boundary backed by PostgreSQL.
 type Store interface {
 	Close() error
 
@@ -76,4 +79,8 @@ type Store interface {
 	GetQuoteCache(ctx context.Context, symbol string) (priceMinor int64, currency, asOf string, err error)
 
 	Reset(ctx context.Context) error
+}
+
+func IsNotFound(err error) bool {
+	return errors.Is(err, pgx.ErrNoRows) || errors.Is(err, sql.ErrNoRows)
 }

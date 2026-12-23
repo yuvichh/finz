@@ -1,0 +1,43 @@
+[tools]
+go = "1.27.5"
+sqlc = "1.31.1"
+"aqua:pressly/goose" = "3.30.2"
+golangci-lint = "2.16.0"
+
+[env]
+DATABASE_URL = "postgres://finz:finz@127.0.0.1:5432/finz?sslmode=disable"
+FINZ_API_TOKEN = "dev-local-token"
+FINZ_ADDR = ":8080"
+[tasks.sqlc]
+description = "Generate sqlc Go code from backend/db/queries"
+dir = "backend"
+run = "sqlc generate"
+
+[tasks.migrate-up]
+description = "Apply goose migrations to DATABASE_URL"
+dir = "backend"
+run = "GOOSE_DRIVER=postgres GOOSE_DBSTRING=\"$DATABASE_URL\" goose -dir db/migrations up"
+
+[tasks.migrate-down]
+description = "Roll back the latest goose migration"
+dir = "backend"
+run = "GOOSE_DRIVER=postgres GOOSE_DBSTRING=\"$DATABASE_URL\" goose -dir db/migrations down"
+
+[tasks.test]
+description = "Run backend tests against PostgreSQL"
+dir = "backend"
+run = "go test ./..."
+
+[tasks.dev]
+description = "Run the Finz API against local PostgreSQL"
+dir = "backend"
+run = "go run ./cmd/finz --seed"
+
+[tasks.build]
+description = "Build the Finz API binary"
+dir = "backend"
+run = "mkdir -p bin && go build -o bin/finz ./cmd/finz"
+
+[tasks.docker-up]
+description = "Start Postgres and the Finz API with Docker Compose"
+run = "docker compose up --build"

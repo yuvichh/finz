@@ -262,15 +262,15 @@ type TransactionFilter struct {
 }
 
 type PortfolioBreakdown struct {
-	AsOf           string                    `json:"as_of"`
-	FXUSDINRMicros int64                     `json:"fx_usdinr_micros"`
-	ByBroker       []PortfolioBrokerGroup    `json:"by_broker"`
-	Indian         PortfolioMarketGroup      `json:"indian"`
-	US             PortfolioMarketGroup      `json:"us"`
-	TotalINRMinor  int64                     `json:"total_inr_minor"`
-	TotalUSDMinor  int64                     `json:"total_usd_minor"`
-	PnLINRMinor    int64                     `json:"pnl_inr_minor"`
-	PnLUSDMinor    int64                     `json:"pnl_usd_minor"`
+	AsOf           string                 `json:"as_of"`
+	FXUSDINRMicros int64                  `json:"fx_usdinr_micros"`
+	ByBroker       []PortfolioBrokerGroup `json:"by_broker"`
+	Indian         PortfolioMarketGroup   `json:"indian"`
+	US             PortfolioMarketGroup   `json:"us"`
+	TotalINRMinor  int64                  `json:"total_inr_minor"`
+	TotalUSDMinor  int64                  `json:"total_usd_minor"`
+	PnLINRMinor    int64                  `json:"pnl_inr_minor"`
+	PnLUSDMinor    int64                  `json:"pnl_usd_minor"`
 }
 
 type PortfolioBrokerGroup struct {

@@ -28,11 +28,14 @@ func Load() (Config, error) {
 		DataDir:      envOr("FINZ_DATA_DIR", "data"),
 		AllowDevSeed: envOr("FINZ_DEV", "1") != "0",
 	}
+	if err := os.MkdirAll(cfg.DataDir, 0o755); err != nil {
+		return cfg, err
+	}
 	if cfg.DatabaseURL == "" {
-		if err := os.MkdirAll(cfg.DataDir, 0o755); err != nil {
-			return cfg, err
-		}
-		cfg.DatabaseURL = "sqlite://" + filepath.Join(cfg.DataDir, "finz.db")
+		cfg.DatabaseURL = "postgres://finz:finz@127.0.0.1:5432/finz?sslmode=disable"
+	}
+	if !strings.HasPrefix(cfg.DatabaseURL, "postgres://") && !strings.HasPrefix(cfg.DatabaseURL, "postgresql://") {
+		return cfg, fmt.Errorf("DATABASE_URL must be a postgres:// or postgresql:// URL")
 	}
 	if cfg.APIToken == "" {
 		tokenPath := filepath.Join(cfg.DataDir, "api_token")
@@ -41,9 +44,6 @@ func Load() (Config, error) {
 		} else {
 			tok, err := randomToken()
 			if err != nil {
-				return cfg, err
-			}
-			if err := os.MkdirAll(cfg.DataDir, 0o755); err != nil {
 				return cfg, err
 			}
 			if err := os.WriteFile(tokenPath, []byte(tok+"\n"), 0o600); err != nil {
@@ -75,20 +75,4 @@ func ParsePort(addr string) int {
 	addr = strings.TrimPrefix(addr, ":")
 	n, _ := strconv.Atoi(addr)
 	return n
-}
-
-func (c Config) SQLitePath() (string, error) {
-	u := c.DatabaseURL
-	switch {
-	case strings.HasPrefix(u, "sqlite://"):
-		return strings.TrimPrefix(u, "sqlite://"), nil
-	case strings.HasPrefix(u, "file:"):
-		return strings.TrimPrefix(u, "file:"), nil
-	case strings.HasSuffix(u, ".db"):
-		return u, nil
-	case strings.HasPrefix(u, "postgres://") || strings.HasPrefix(u, "postgresql://"):
-		return "", fmt.Errorf("postgres DATABASE_URL is reserved for a later swap; Phase 1 uses SQLite")
-	default:
-		return u, nil
-	}
 }

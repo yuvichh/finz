@@ -29,9 +29,9 @@ type AlertParse struct {
 }
 
 type AlertResult struct {
-	Parsed      AlertParse           `json:"parsed"`
-	Committed   bool                 `json:"committed"`
-	Transaction *models.Transaction  `json:"transaction,omitempty"`
+	Parsed      AlertParse          `json:"parsed"`
+	Committed   bool                `json:"committed"`
+	Transaction *models.Transaction `json:"transaction,omitempty"`
 }
 
 var (
@@ -47,7 +47,7 @@ var (
 		regexp.MustCompile(`\b(\d{4}-\d{2}-\d{2})\b`),
 	}
 	upiMerchantRe = regexp.MustCompile(`(?i)UPI/(?:P2[A-Z]/)?(?:[0-9]+/)?([A-Za-z][A-Za-z0-9 .&'\-]{1,40})`)
-	merchantRes  = []*regexp.Regexp{
+	merchantRes   = []*regexp.Regexp{
 		upiMerchantRe,
 		regexp.MustCompile(`(?i)(?:at|to|towards)\s+([A-Za-z0-9 .&'\-]{3,40})`),
 		regexp.MustCompile(`(?i)VPA\s+([^\s]+)`),

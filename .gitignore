@@ -32,3 +32,7 @@ xcuserdata/
 .env.*
 !.env.example
 *.log
+
+# mise
+.mise.local.toml
+

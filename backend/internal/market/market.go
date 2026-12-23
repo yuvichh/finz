@@ -2,7 +2,6 @@ package market
 
 import (
 	"context"
-	"database/sql"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -38,13 +37,13 @@ type Provider interface {
 }
 
 type RefreshResult struct {
-	Updated     int              `json:"updated"`
-	Failed      int              `json:"failed"`
-	Offline     bool             `json:"offline"`
-	FX          models.FXRate    `json:"fx"`
-	Quotes      []Quote          `json:"quotes"`
-	Holdings    []models.Holding `json:"holdings"`
-	UsedCache   bool             `json:"used_cache"`
+	Updated   int              `json:"updated"`
+	Failed    int              `json:"failed"`
+	Offline   bool             `json:"offline"`
+	FX        models.FXRate    `json:"fx"`
+	Quotes    []Quote          `json:"quotes"`
+	Holdings  []models.Holding `json:"holdings"`
+	UsedCache bool             `json:"used_cache"`
 }
 
 type Service struct {
@@ -97,7 +96,7 @@ func (s *Service) Refresh(ctx context.Context) (RefreshResult, error) {
 	fx, fxErr := s.liveFX(ctx)
 	if fxErr != nil {
 		cached, err := s.Store.GetFXRate(ctx, "USDINR")
-		if err != nil && err != sql.ErrNoRows {
+		if err != nil && !store.IsNotFound(err) {
 			return out, err
 		}
 		out.FX = cached
@@ -188,9 +187,9 @@ func (s *Service) liveFX(ctx context.Context) (FXQuote, error) {
 }
 
 type PublicProvider struct {
-	HTTP      *http.Client
-	QuoteBase string
-	FXBase    string
+	HTTP        *http.Client
+	QuoteBase   string
+	FXBase      string
 	FXFallbacks []string
 }
 

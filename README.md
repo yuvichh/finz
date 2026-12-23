@@ -2,12 +2,12 @@
 
 Personal finance for India: Safe-to-Spend, savings floors, bank check-ins, FDs/RDs, and a separate net-worth view for INR and USD holdings.
 
-Phase 1 is a monorepo:
+This is a monorepo:
 
 - `backend/` — Go REST API built with [Huma v2](https://huma.rocks) (OpenAPI 3.1) plus an MCP server for AI agents
 - `ios/` — Universal SwiftUI app for iOS 17+ and iPadOS 17+
 
-All money is stored as integer minor units (paise for INR, cents for USD). Dates use `Asia/Kolkata`.
+All money is stored as integer minor units (paise for INR, cents for USD). Dates use `Asia/Kolkata`. Persistence is PostgreSQL, with [goose](https://github.com/pressly/goose) migrations and [sqlc](https://sqlc.dev) queries.
 
 ## Safe-to-Spend
 
@@ -17,14 +17,31 @@ Safe-to-Spend = sum(accounts with include_in_safe_to_spend) − current savings 
 
 Locked savings, FDs/RDs, brokerage cash, and credit-card statement bills stay out of that number. Changing the floor is a dated `floor_changes` event, never booked as income.
 
-## Run the backend
+## Toolchain
 
-Requires Go 1.26+.
+Install [mise](https://mise.jdx.dev), then from the repo root:
 
 ```bash
-cd backend
-export FINZ_API_TOKEN=dev-local-token   # optional; otherwise a token is generated into backend/data/api_token
-go run ./cmd/finz --seed
+mise install
+```
+
+`mise.toml` pins Go, sqlc, goose, and golangci-lint, and defines tasks for generate, migrate, test, dev, build, and Docker.
+
+## Run the backend
+
+Start PostgreSQL (Docker Compose is the easiest path):
+
+```bash
+cp .env.example .env
+docker compose up -d postgres
+mise run migrate-up
+mise run dev
+```
+
+Or run the API in Compose as well:
+
+```bash
+mise run docker-up
 ```
 
 The server listens on `:8080`.
@@ -39,7 +56,7 @@ The server listens on `:8080`.
 
 Useful REST routes: `/v1/dashboard`, `/v1/accounts`, `/v1/transactions`, `/v1/checkins/preview`, `/v1/checkins`, `/v1/floor`, `/v1/affordability-check`, `/v1/commitments`, `/v1/savings-goals`, `/v1/deposits`, `/v1/holdings`, `/v1/fx-rates`, `/v1/net-worth`, `/v1/dev/seed`.
 
-Phase 2 adds broker sync, live quotes, and imports:
+Broker sync, live quotes, and imports:
 
 - Zerodha: `PUT /v1/brokers/zerodha/credentials`, `GET /v1/brokers/zerodha/login-url`, `POST /v1/brokers/zerodha/callback`, `POST /v1/brokers/zerodha/sync`
 - INDmoney: `PUT /v1/brokers/indmoney/credentials`, `POST /v1/brokers/indmoney/sync`
@@ -48,7 +65,7 @@ Phase 2 adds broker sync, live quotes, and imports:
 - Imports: `POST /v1/imports/csv/preview`, `POST /v1/imports/csv/commit`, `POST /v1/imports/email-alert`
 - Portfolio: `GET /v1/portfolio/breakdown`
 
-Broker secrets are AES-GCM encrypted in SQLite and never returned in API responses.
+Broker secrets are AES-GCM encrypted in PostgreSQL and never returned in API responses.
 
 ```bash
 # Dashboard
@@ -68,14 +85,23 @@ curl -s http://127.0.0.1:8080/mcp \
 
 Point any Streamable HTTP MCP client at `http://127.0.0.1:8080/mcp` and send the bearer token.
 
-### Tests
+### Database
 
 ```bash
-cd backend
-go test ./...
+mise run sqlc            # regenerate backend/internal/db from backend/db/queries
+mise run migrate-up      # apply goose migrations
+mise run migrate-down    # roll back the latest migration
 ```
 
-SQLite runs in WAL mode via `modernc.org/sqlite`. `DATABASE_URL` is reserved so a Postgres store can replace SQLite later. Phase 2 broker adapters live in `backend/internal/brokers`.
+Migrations live in `backend/db/migrations` and are also embedded, so the API binary applies them on startup. Use `finz migrate up` or `finz migrate down` if you want to run them without the goose CLI.
+
+### Tests
+
+Tests expect a real PostgreSQL instance (`DATABASE_URL`, default `postgres://finz:finz@127.0.0.1:5432/finz?sslmode=disable`). Each test gets an isolated schema.
+
+```bash
+mise run test
+```
 
 ## Run the iOS / iPadOS app
 
@@ -109,8 +135,8 @@ iPhone uses a tab bar and Quick Add. iPad uses a `NavigationSplitView` sidebar w
 | --- | --- |
 | `FINZ_ADDR` | Listen address, default `:8080` |
 | `FINZ_API_TOKEN` | Bearer token. Generated on first run if unset |
-| `FINZ_DATA_DIR` | SQLite + token directory, default `backend/data` |
-| `DATABASE_URL` | `sqlite://path` today; Postgres later |
+| `FINZ_DATA_DIR` | Token + local secret-key directory, default `backend/data` |
+| `DATABASE_URL` | PostgreSQL URL, default `postgres://finz:finz@127.0.0.1:5432/finz?sslmode=disable` |
 | `FINZ_DEV=0` | Disable `POST /v1/dev/seed` |
 | `FINZ_SECRET_KEY` | Optional hex/passphrase for broker-secret encryption. Otherwise `data/secret_key` is generated |
 
