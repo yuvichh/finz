@@ -10,6 +10,7 @@ struct PlanView: View {
     @State private var editingCommitment: Commitment?
     @State private var editingGoal: SavingsGoal?
     @State private var editingDeposit: Deposit?
+    @State private var selectedDeposit: Deposit.ID?
 
     var body: some View {
         ScrollView {
@@ -159,7 +160,7 @@ struct PlanView: View {
     }
 
     private var depositTable: some View {
-        Table(store.deposits) {
+        Table(store.deposits, selection: $selectedDeposit) {
             TableColumn("Institution") { Text($0.institution ?? "—") }
             TableColumn("Type") { Text($0.depositType.label) }
             TableColumn("Rate") { Text(MoneyFormat.bpsPercent($0.annualRateBps)) }
@@ -168,6 +169,12 @@ struct PlanView: View {
             TableColumn("Matures") { Text(IST.displayDate($0.maturityDate)) }
         }
         .frame(minHeight: 180)
+        .onChange(of: selectedDeposit) { _, id in
+            if let id, let deposit = store.deposits.first(where: { $0.id == id }) {
+                editingDeposit = deposit
+                showDeposit = true
+            }
+        }
     }
 
     private func depositRow(_ deposit: Deposit) -> some View {
@@ -337,6 +344,14 @@ struct DepositEditor: View {
                 Stepper("Compounding \(compounding)× / year", value: $compounding, in: 1...12)
                 DatePicker("Start", selection: $start, displayedComponents: .date)
                 DatePicker("Maturity", selection: $maturity, displayedComponents: .date)
+                if existing != nil {
+                    Button("Delete deposit", role: .destructive) {
+                        Task {
+                            if let id = existing?.id { await store.deleteDeposit(id) }
+                            dismiss()
+                        }
+                    }
+                }
             }
             .navigationTitle(existing == nil ? "New deposit" : "Edit deposit")
             .toolbar {

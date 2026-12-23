@@ -23,3 +23,5 @@ If the backend is unreachable, Finz falls back to mock data so every screen stay
 - Amounts are integer minor units (paise for INR, cents for USD).
 - Dates use `Asia/Kolkata`.
 - The headline number is Safe-to-Spend. Brokerage holdings stay out of that figure.
+- Settings can connect Zerodha, INDmoney, and Vested, refresh quotes/FX, import CSVs, and paste bank alerts.
+- Shortcuts / Siri: **Quick Add Expense** and **Check Safe-to-Spend**.

@@ -574,6 +574,9 @@ struct Holding: Codable, Equatable, Identifiable, Hashable {
     var latestPriceMinor: Int64?
     var marketValueMinor: Int64?
     var marketValueInrMinor: Int64?
+    var costBasisMinor: Int64?
+    var pnlMinor: Int64?
+    var pnlInrMinor: Int64?
 
     var brokerKind: Broker { Broker(rawValue: broker ?? "") ?? .manual }
 
@@ -587,7 +590,10 @@ struct Holding: Codable, Equatable, Identifiable, Hashable {
         currency: String? = "INR",
         latestPriceMinor: Int64? = nil,
         marketValueMinor: Int64? = nil,
-        marketValueInrMinor: Int64? = nil
+        marketValueInrMinor: Int64? = nil,
+        costBasisMinor: Int64? = nil,
+        pnlMinor: Int64? = nil,
+        pnlInrMinor: Int64? = nil
     ) {
         self.id = id
         self.broker = broker
@@ -599,6 +605,9 @@ struct Holding: Codable, Equatable, Identifiable, Hashable {
         self.latestPriceMinor = latestPriceMinor
         self.marketValueMinor = marketValueMinor
         self.marketValueInrMinor = marketValueInrMinor
+        self.costBasisMinor = costBasisMinor
+        self.pnlMinor = pnlMinor
+        self.pnlInrMinor = pnlInrMinor
     }
 
     init(from decoder: Decoder) throws {
@@ -613,6 +622,9 @@ struct Holding: Codable, Equatable, Identifiable, Hashable {
         latestPriceMinor = try? c.decodeIfPresent(Int64.self, forKey: .latestPriceMinor)
         marketValueMinor = try? c.decodeIfPresent(Int64.self, forKey: .marketValueMinor)
         marketValueInrMinor = try? c.decodeIfPresent(Int64.self, forKey: .marketValueInrMinor)
+        costBasisMinor = try? c.decodeIfPresent(Int64.self, forKey: .costBasisMinor)
+        pnlMinor = try? c.decodeIfPresent(Int64.self, forKey: .pnlMinor)
+        pnlInrMinor = try? c.decodeIfPresent(Int64.self, forKey: .pnlInrMinor)
     }
 }
 
@@ -654,6 +666,130 @@ struct AppSettingsPayload: Codable, Equatable {
 
 struct HealthResponse: Codable {
     var status: String?
+}
+
+struct BrokerStatusResponse: Codable, Equatable {
+    var zerodha: ZerodhaStatus?
+    var indmoney: IndmoneyStatus?
+}
+
+struct ZerodhaStatus: Codable, Equatable {
+    var configured: Bool?
+    var hasApiKey: Bool?
+    var hasApiSecret: Bool?
+    var hasAccessToken: Bool?
+    var apiKeyHint: String?
+}
+
+struct IndmoneyStatus: Codable, Equatable {
+    var configured: Bool?
+    var hasToken: Bool?
+}
+
+struct LoginURLResponse: Codable {
+    var loginUrl: String?
+}
+
+struct BrokerSyncResult: Codable {
+    var broker: String?
+    var holdingsUpserted: Int?
+    var positionsSeen: Int?
+    var cashMinor: Int64?
+}
+
+struct MarketRefreshResult: Codable {
+    var updated: Int?
+    var failed: Int?
+    var offline: Bool?
+    var usedCache: Bool?
+}
+
+struct CSVPreviewResponse: Codable {
+    var format: String?
+    var rows: [CSVPreviewRow]?
+    var newCount: Int?
+    var duplicateCount: Int?
+    var skipped: Int?
+}
+
+struct CSVPreviewRow: Codable, Identifiable {
+    var occurredOn: String?
+    var amountMinor: Int64?
+    var type: String?
+    var category: String?
+    var note: String?
+    var fingerprint: String?
+    var duplicate: Bool?
+    var id: String { fingerprint ?? UUID().uuidString }
+}
+
+struct CSVCommitResponse: Codable {
+    var skippedDupes: Int?
+    var imported: [Transaction]?
+}
+
+struct AlertParse: Codable {
+    var amountMinor: Int64?
+    var direction: String?
+    var merchant: String?
+    var upiVpa: String?
+    var occurredOn: String?
+    var accountHint: String?
+    var category: String?
+    var note: String?
+    var bank: String?
+    var duplicate: Bool?
+}
+
+struct AlertResult: Codable {
+    var parsed: AlertParse?
+    var committed: Bool?
+    var transaction: Transaction?
+}
+
+struct PortfolioBreakdown: Codable {
+    var totalInrMinor: Int64?
+    var totalUsdMinor: Int64?
+    var pnlInrMinor: Int64?
+    var pnlUsdMinor: Int64?
+    var byBroker: [PortfolioBrokerGroup]?
+}
+
+struct PortfolioBrokerGroup: Codable, Identifiable {
+    var broker: String?
+    var valueInrMinor: Int64?
+    var pnlInrMinor: Int64?
+    var id: String { broker ?? UUID().uuidString }
+}
+
+struct CSVImportRequest: Codable {
+    var csv: String
+    var accountId: String?
+}
+
+struct AlertRequest: Codable {
+    var text: String
+    var accountId: String?
+    var commit: Bool
+}
+
+struct VestedImportRequest: Codable {
+    var csv: String
+    var commit: Bool
+}
+
+struct ZerodhaCredentialsRequest: Codable {
+    var apiKey: String
+    var apiSecret: String
+}
+
+struct ZerodhaCallbackRequest: Codable {
+    var requestToken: String?
+    var accessToken: String?
+}
+
+struct IndmoneyCredentialsRequest: Codable {
+    var accessToken: String
 }
 
 enum SpendCategory {

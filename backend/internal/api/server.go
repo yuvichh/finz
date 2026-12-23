@@ -8,6 +8,7 @@ import (
 
 	"finz/internal/clock"
 	"finz/internal/domain"
+	"finz/internal/market"
 	"finz/internal/models"
 	"finz/internal/seed"
 	"finz/internal/store"
@@ -21,6 +22,7 @@ import (
 type Server struct {
 	Store        store.Store
 	Service      *domain.Service
+	Market       *market.Service
 	AllowDevSeed bool
 	API          huma.API
 	Router       chi.Router
@@ -34,12 +36,12 @@ func New(st store.Store, allowDevSeed bool) *Server {
 	r.Use(cors)
 
 	cfg := huma.DefaultConfig("Finz API", "1.0.0")
-	cfg.Info.Description = "Personal finance API for Safe-to-Spend, bank check-ins, savings floors, deposits, and net worth. All money is integer minor units (paise/cents). Dates are IST."
+	cfg.Info.Description = "Personal finance API for Safe-to-Spend, bank check-ins, savings floors, deposits, net worth, broker sync, and imports. All money is integer minor units (paise/cents). Dates are IST."
 	cfg.Components.SecuritySchemes = map[string]*huma.SecurityScheme{
 		"bearer": {Type: "http", Scheme: "bearer", BearerFormat: "API token"},
 	}
 	api := humachi.New(r, cfg)
-	s := &Server{Store: st, Service: domain.New(st), AllowDevSeed: allowDevSeed, API: api, Router: r}
+	s := &Server{Store: st, Service: domain.New(st), Market: market.New(st, nil), AllowDevSeed: allowDevSeed, API: api, Router: r}
 	s.routes()
 	r.Get("/healthz", func(w http.ResponseWriter, _ *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
@@ -370,6 +372,7 @@ func (s *Server) routes() {
 	s.goalRoutes(sec)
 	s.depositRoutes(sec)
 	s.holdingRoutes(sec)
+	s.phase2Routes(sec)
 
 	huma.Register(s.API, huma.Operation{OperationID: "get-net-worth", Method: http.MethodGet, Path: "/v1/net-worth", Summary: "Net worth summary", Tags: []string{"Net Worth"}, Security: sec},
 		func(ctx context.Context, _ *struct{}) (*struct{ Body models.NetWorth }, error) {

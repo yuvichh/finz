@@ -370,11 +370,16 @@ func holdingValue(h models.Holding, fxMicros int64) models.Holding {
 		price = *h.LatestPriceMinor
 	}
 	mv := int64(math.Round(h.Quantity * float64(price)))
+	cost := int64(math.Round(h.Quantity * float64(h.AvgBuyPriceMinor)))
 	h.MarketValueMinor = mv
+	h.CostBasisMinor = cost
+	h.PnLMinor = mv - cost
 	if strings.EqualFold(h.Currency, "USD") {
 		h.MarketValueINRMinor = money.ConvertUSDToINR(mv, fxMicros)
+		h.PnLINRMinor = money.ConvertUSDToINR(h.PnLMinor, fxMicros)
 	} else {
 		h.MarketValueINRMinor = mv
+		h.PnLINRMinor = h.PnLMinor
 	}
 	return h
 }
@@ -474,6 +479,55 @@ func (s *Service) NetWorth(ctx context.Context) (models.NetWorth, error) {
 	nw.TotalAssetsMinor = nw.BanksMinor + nw.CashMinor + nw.DepositsMinor + nw.IndianStocksMinor + nw.USStocksINRMinor
 	nw.NetWorthMinor = nw.TotalAssetsMinor - nw.LiabilitiesMinor
 	return nw, nil
+}
+
+func (s *Service) PortfolioBreakdown(ctx context.Context) (models.PortfolioBreakdown, error) {
+	holdings, err := s.ListHoldings(ctx)
+	if err != nil {
+		return models.PortfolioBreakdown{}, err
+	}
+	fx, _ := s.Store.GetFXRate(ctx, "USDINR")
+	out := models.PortfolioBreakdown{
+		AsOf:           clock.Now().Format(time.RFC3339),
+		FXUSDINRMicros: fx.RateMicros,
+		ByBroker:       []models.PortfolioBrokerGroup{},
+		Indian:         models.PortfolioMarketGroup{Market: "IN", Holdings: []models.Holding{}},
+		US:             models.PortfolioMarketGroup{Market: "US", Holdings: []models.Holding{}},
+	}
+	groups := map[string]*models.PortfolioBrokerGroup{}
+	order := []string{}
+	for _, h := range holdings {
+		g, ok := groups[h.Broker]
+		if !ok {
+			groups[h.Broker] = &models.PortfolioBrokerGroup{Broker: h.Broker, Holdings: []models.Holding{}}
+			g = groups[h.Broker]
+			order = append(order, h.Broker)
+		}
+		g.Holdings = append(g.Holdings, h)
+		g.ValueINRMinor += h.MarketValueINRMinor
+		g.PnLINRMinor += h.PnLINRMinor
+		if strings.EqualFold(h.Currency, "USD") {
+			g.ValueUSDMinor += h.MarketValueMinor
+			g.PnLUSDMinor += h.PnLMinor
+			out.US.Holdings = append(out.US.Holdings, h)
+			out.US.ValueINRMinor += h.MarketValueINRMinor
+			out.US.ValueUSDMinor += h.MarketValueMinor
+			out.US.PnLINRMinor += h.PnLINRMinor
+			out.US.PnLUSDMinor += h.PnLMinor
+			out.TotalUSDMinor += h.MarketValueMinor
+			out.PnLUSDMinor += h.PnLMinor
+		} else {
+			out.Indian.Holdings = append(out.Indian.Holdings, h)
+			out.Indian.ValueINRMinor += h.MarketValueINRMinor
+			out.Indian.PnLINRMinor += h.PnLINRMinor
+		}
+		out.TotalINRMinor += h.MarketValueINRMinor
+		out.PnLINRMinor += h.PnLINRMinor
+	}
+	for _, name := range order {
+		out.ByBroker = append(out.ByBroker, *groups[name])
+	}
+	return out, nil
 }
 
 func DefaultIncludeSafeToSpend(t models.AccountType) bool {

@@ -43,7 +43,7 @@ func main() {
 	}
 
 	apiServer := api.New(st, cfg.AllowDevSeed)
-	mcpServer := mcp.New(st)
+	mcpServer := mcp.NewWithMarket(st, apiServer.Market)
 	apiServer.Router.Handle("/mcp", mcpServer)
 	apiServer.Router.Handle("/mcp/", mcpServer)
 

@@ -23,8 +23,8 @@ struct APIClient {
     var token: String
     var session: URLSession = {
         let config = URLSessionConfiguration.ephemeral
-        config.timeoutIntervalForRequest = 8
-        config.timeoutIntervalForResource = 12
+        config.timeoutIntervalForRequest = 20
+        config.timeoutIntervalForResource = 30
         config.waitsForConnectivity = false
         return URLSession(configuration: config)
     }()
@@ -201,6 +201,60 @@ struct APIClient {
         try await sendEmpty("POST", "/v1/dev/seed")
     }
 
+    func brokerStatus() async throws -> BrokerStatusResponse {
+        try await get("/v1/brokers")
+    }
+
+    func saveZerodhaCredentials(apiKey: String, apiSecret: String) async throws -> ZerodhaStatus {
+        try await send("PUT", "/v1/brokers/zerodha/credentials", body: ZerodhaCredentialsRequest(apiKey: apiKey, apiSecret: apiSecret))
+    }
+
+    func zerodhaLoginURL() async throws -> LoginURLResponse {
+        try await get("/v1/brokers/zerodha/login-url")
+    }
+
+    func zerodhaCallback(requestToken: String?, accessToken: String?) async throws -> ZerodhaStatus {
+        try await send("POST", "/v1/brokers/zerodha/callback", body: ZerodhaCallbackRequest(requestToken: requestToken, accessToken: accessToken))
+    }
+
+    func syncZerodha() async throws -> BrokerSyncResult {
+        try await send("POST", "/v1/brokers/zerodha/sync", body: EmptyBody())
+    }
+
+    func saveIndmoneyToken(_ token: String) async throws -> IndmoneyStatus {
+        try await send("PUT", "/v1/brokers/indmoney/credentials", body: IndmoneyCredentialsRequest(accessToken: token))
+    }
+
+    func syncIndmoney() async throws -> BrokerSyncResult {
+        try await send("POST", "/v1/brokers/indmoney/sync", body: EmptyBody())
+    }
+
+    func importVested(csv: String, commit: Bool) async throws -> BrokerSyncResult {
+        struct Wrap: Codable { var result: BrokerSyncResult? }
+        let wrap: Wrap = try await send("POST", "/v1/brokers/vested/import", body: VestedImportRequest(csv: csv, commit: commit))
+        return wrap.result ?? BrokerSyncResult()
+    }
+
+    func refreshMarket() async throws -> MarketRefreshResult {
+        try await send("POST", "/v1/market/refresh", body: EmptyBody())
+    }
+
+    func previewCSV(_ csv: String, accountId: String?) async throws -> CSVPreviewResponse {
+        try await send("POST", "/v1/imports/csv/preview", body: CSVImportRequest(csv: csv, accountId: accountId))
+    }
+
+    func commitCSV(_ csv: String, accountId: String?) async throws -> CSVCommitResponse {
+        try await send("POST", "/v1/imports/csv/commit", body: CSVImportRequest(csv: csv, accountId: accountId))
+    }
+
+    func parseAlert(_ text: String, accountId: String?, commit: Bool) async throws -> AlertResult {
+        try await send("POST", "/v1/imports/email-alert", body: AlertRequest(text: text, accountId: accountId, commit: commit))
+    }
+
+    func portfolioBreakdown() async throws -> PortfolioBreakdown {
+        try await get("/v1/portfolio/breakdown")
+    }
+
     private func list<T: Decodable>(_ path: String, query: [String: String] = [:]) async throws -> [T] {
         let data = try await raw(method: "GET", path: path, query: query)
         do {
@@ -293,3 +347,4 @@ struct APIClient {
 }
 
 private struct EmptyJSON: Codable {}
+private struct EmptyBody: Codable {}

@@ -22,7 +22,7 @@ func testHandler(t *testing.T) http.Handler {
 	}
 	t.Cleanup(func() { _ = st.Close() })
 	s := New(st, true)
-	s.Router.Handle("/mcp", mcp.New(st))
+	s.Router.Handle("/mcp", mcp.NewWithMarket(st, s.Market))
 	return auth.Middleware("test-token", auth.SkipPublic)(s.Router)
 }
 
@@ -160,6 +160,22 @@ func TestMCPTools(t *testing.T) {
 	if !bytes.Contains(list.Body.Bytes(), []byte("get_dashboard")) || !bytes.Contains(list.Body.Bytes(), []byte("check_affordability")) {
 		t.Fatalf("missing tools: %s", list.Body.String())
 	}
+	for _, name := range []string{"sync_broker", "refresh_market_prices", "import_email_alert", "get_portfolio_breakdown"} {
+		if !bytes.Contains(list.Body.Bytes(), []byte(name)) {
+			t.Fatalf("missing tool %s: %s", name, list.Body.String())
+		}
+	}
+	var listed struct {
+		Result struct {
+			Tools []map[string]any `json:"tools"`
+		} `json:"result"`
+	}
+	if err := json.Unmarshal(list.Body.Bytes(), &listed); err != nil {
+		t.Fatal(err)
+	}
+	if len(listed.Result.Tools) != 16 {
+		t.Fatalf("expected 16 tools, got %d", len(listed.Result.Tools))
+	}
 
 	call := doJSON(t, h, http.MethodPost, "/mcp", "test-token", map[string]any{
 		"jsonrpc": "2.0", "id": 3, "method": "tools/call",
@@ -175,5 +191,67 @@ func TestMCPTools(t *testing.T) {
 	unauth := doJSON(t, h, http.MethodPost, "/mcp", "", map[string]any{"jsonrpc": "2.0", "id": 4, "method": "tools/list"})
 	if unauth.Code != 401 {
 		t.Fatalf("mcp unauth %d", unauth.Code)
+	}
+
+	alert := doJSON(t, h, http.MethodPost, "/mcp", "test-token", map[string]any{
+		"jsonrpc": "2.0", "id": 5, "method": "tools/call",
+		"params": map[string]any{"name": "import_email_alert", "arguments": map[string]any{
+			"text": "INR 250.00 debited from A/c XX1111 on 22-12-26. Info: UPI/1/Swiggy", "commit": false,
+		}},
+	})
+	if alert.Code != 200 || !bytes.Contains(alert.Body.Bytes(), []byte("amount_minor")) {
+		t.Fatalf("import_email_alert %d %s", alert.Code, alert.Body.String())
+	}
+	port := doJSON(t, h, http.MethodPost, "/mcp", "test-token", map[string]any{
+		"jsonrpc": "2.0", "id": 6, "method": "tools/call",
+		"params": map[string]any{"name": "get_portfolio_breakdown", "arguments": map[string]any{}},
+	})
+	if port.Code != 200 || !bytes.Contains(port.Body.Bytes(), []byte("by_broker")) {
+		t.Fatalf("get_portfolio_breakdown %d %s", port.Code, port.Body.String())
+	}
+}
+
+func TestPhase2REST(t *testing.T) {
+	h := testHandler(t)
+	_ = doJSON(t, h, http.MethodPost, "/v1/dev/seed", "test-token", map[string]any{})
+
+	creds := doJSON(t, h, http.MethodPut, "/v1/brokers/zerodha/credentials", "test-token", map[string]any{
+		"api_key": "kite-key", "api_secret": "kite-secret-value",
+	})
+	if creds.Code != 200 {
+		t.Fatalf("creds %d %s", creds.Code, creds.Body.String())
+	}
+	if bytes.Contains(creds.Body.Bytes(), []byte("kite-secret-value")) {
+		t.Fatalf("secret leaked: %s", creds.Body.String())
+	}
+	login := doJSON(t, h, http.MethodGet, "/v1/brokers/zerodha/login-url", "test-token", nil)
+	if login.Code != 200 || !bytes.Contains(login.Body.Bytes(), []byte("api_key=kite-key")) {
+		t.Fatalf("login-url %d %s", login.Code, login.Body.String())
+	}
+
+	alert := doJSON(t, h, http.MethodPost, "/v1/imports/email-alert", "test-token", map[string]any{
+		"text": "INR 199.00 debited from A/c XX9999 on 22-12-26. Info: UPI/9/Zomato", "commit": false,
+	})
+	if alert.Code != 200 {
+		t.Fatalf("alert %d %s", alert.Code, alert.Body.String())
+	}
+
+	csv := doJSON(t, h, http.MethodPost, "/v1/imports/csv/preview", "test-token", map[string]any{
+		"csv": "Date,Wallet,Type,Category name,Amount,Currency,Note\n2026-12-21,SBI,Expense,Food,-80.00,INR,Tea\n",
+	})
+	if csv.Code != 200 {
+		t.Fatalf("csv preview %d %s", csv.Code, csv.Body.String())
+	}
+
+	vested := doJSON(t, h, http.MethodPost, "/v1/brokers/vested/import", "test-token", map[string]any{
+		"csv": "Symbol,Quantity,Average Price\nMSFT,1.5,400.00\n", "commit": true,
+	})
+	if vested.Code != 200 {
+		t.Fatalf("vested %d %s", vested.Code, vested.Body.String())
+	}
+
+	nw := doJSON(t, h, http.MethodGet, "/v1/portfolio/breakdown", "test-token", nil)
+	if nw.Code != 200 {
+		t.Fatalf("breakdown %d %s", nw.Code, nw.Body.String())
 	}
 }
