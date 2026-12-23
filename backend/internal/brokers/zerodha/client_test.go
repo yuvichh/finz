@@ -5,7 +5,6 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
-	"path/filepath"
 	"strings"
 	"testing"
 
@@ -54,10 +53,7 @@ func TestSyncWithMockKite(t *testing.T) {
 	t.Setenv("FINZ_KITE_API_BASE", srv.URL)
 	t.Setenv("FINZ_KITE_LOGIN_BASE", srv.URL)
 
-	st, err := store.OpenSQLite(filepath.Join(t.TempDir(), "finz.db"))
-	if err != nil {
-		t.Fatal(err)
-	}
+	st := store.OpenForTest(t)
 	t.Cleanup(func() { _ = st.Close() })
 	ctx := context.Background()
 	if err := SaveCredentials(ctx, st, "k", "s"); err != nil {

@@ -2,7 +2,6 @@ package vested
 
 import (
 	"context"
-	"path/filepath"
 	"strings"
 	"testing"
 
@@ -18,10 +17,7 @@ func TestParseAndUpsert(t *testing.T) {
 	if preview.Count != 2 || preview.Rows[0].AvgBuyPriceMinor != 48200 {
 		t.Fatalf("%+v", preview)
 	}
-	st, err := store.OpenSQLite(filepath.Join(t.TempDir(), "finz.db"))
-	if err != nil {
-		t.Fatal(err)
-	}
+	st := store.OpenForTest(t)
 	t.Cleanup(func() { _ = st.Close() })
 	ctx := context.Background()
 	previewOnly, err := Import(ctx, st, preview, false)

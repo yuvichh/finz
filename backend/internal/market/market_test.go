@@ -5,7 +5,6 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
-	"path/filepath"
 	"testing"
 
 	"finz/internal/models"
@@ -26,10 +25,7 @@ func TestRefreshUpdatesPriceNotCostBasis(t *testing.T) {
 	}))
 	t.Cleanup(fx.Close)
 
-	st, err := store.OpenSQLite(filepath.Join(t.TempDir(), "finz.db"))
-	if err != nil {
-		t.Fatal(err)
-	}
+	st := store.OpenForTest(t)
 	t.Cleanup(func() { _ = st.Close() })
 	ctx := context.Background()
 	orig := int64(17200)
@@ -64,10 +60,7 @@ func TestRefreshUpdatesPriceNotCostBasis(t *testing.T) {
 }
 
 func TestRefreshOfflineFallback(t *testing.T) {
-	st, err := store.OpenSQLite(filepath.Join(t.TempDir(), "finz.db"))
-	if err != nil {
-		t.Fatal(err)
-	}
+	st := store.OpenForTest(t)
 	t.Cleanup(func() { _ = st.Close() })
 	ctx := context.Background()
 	price := int64(15000)
