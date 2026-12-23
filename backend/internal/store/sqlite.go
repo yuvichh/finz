@@ -5,11 +5,13 @@ import (
 	"database/sql"
 	"embed"
 	"fmt"
+	"path/filepath"
 	"strings"
 	"time"
 
 	"finz/internal/clock"
 	"finz/internal/models"
+	"finz/internal/secrets"
 
 	"github.com/google/uuid"
 	_ "modernc.org/sqlite"
@@ -19,7 +21,8 @@ import (
 var migrationFS embed.FS
 
 type SQLite struct {
-	db *sql.DB
+	db  *sql.DB
+	box *secrets.Box
 }
 
 func OpenSQLite(path string) (*SQLite, error) {
@@ -32,7 +35,16 @@ func OpenSQLite(path string) (*SQLite, error) {
 		return nil, err
 	}
 	db.SetMaxOpenConns(4)
-	s := &SQLite{db: db}
+	keyDir := filepath.Dir(path)
+	if path == ":memory:" || strings.Contains(path, "mode=memory") {
+		keyDir = ""
+	}
+	box, err := secrets.LoadOrCreate(keyDir)
+	if err != nil {
+		_ = db.Close()
+		return nil, err
+	}
+	s := &SQLite{db: db, box: box}
 	if err := s.migrate(); err != nil {
 		_ = db.Close()
 		return nil, err
@@ -43,15 +55,26 @@ func OpenSQLite(path string) (*SQLite, error) {
 func (s *SQLite) Close() error { return s.db.Close() }
 
 func (s *SQLite) migrate() error {
-	body, err := migrationFS.ReadFile("migrations/001_init.sql")
-	if err != nil {
-		return err
+	files := []struct {
+		version int
+		name    string
+	}{
+		{1, "migrations/001_init.sql"},
+		{2, "migrations/002_phase2.sql"},
 	}
-	if _, err := s.db.Exec(string(body)); err != nil {
-		return fmt.Errorf("migrate: %w", err)
+	for _, f := range files {
+		body, err := migrationFS.ReadFile(f.name)
+		if err != nil {
+			return err
+		}
+		if _, err := s.db.Exec(string(body)); err != nil {
+			return fmt.Errorf("migrate %s: %w", f.name, err)
+		}
+		if _, err := s.db.Exec(`INSERT OR IGNORE INTO schema_migrations(version, applied_at) VALUES (?, ?)`, f.version, clock.Now().Format(time.RFC3339)); err != nil {
+			return err
+		}
 	}
-	_, err = s.db.Exec(`INSERT OR IGNORE INTO schema_migrations(version, applied_at) VALUES (1, ?)`, clock.Now().Format(time.RFC3339))
-	return err
+	return nil
 }
 
 func nowStamp() string { return clock.Now().Format(time.RFC3339Nano) }
@@ -615,6 +638,10 @@ func (s *SQLite) GetHolding(ctx context.Context, id string) (models.Holding, err
 	return scanHolding(s.db.QueryRowContext(ctx, `SELECT id, broker, symbol, market, quantity, avg_buy_price_minor, currency, latest_price_minor, created_at, updated_at FROM holdings WHERE id = ?`, id))
 }
 
+func (s *SQLite) FindHolding(ctx context.Context, broker, symbol, market string) (models.Holding, error) {
+	return scanHolding(s.db.QueryRowContext(ctx, `SELECT id, broker, symbol, market, quantity, avg_buy_price_minor, currency, latest_price_minor, created_at, updated_at FROM holdings WHERE broker = ? AND symbol = ? AND market = ? LIMIT 1`, broker, symbol, market))
+}
+
 func (s *SQLite) CreateHolding(ctx context.Context, h models.Holding) (models.Holding, error) {
 	if h.ID == "" {
 		h.ID = newID()
@@ -656,8 +683,74 @@ func (s *SQLite) PutFXRate(ctx context.Context, r models.FXRate) (models.FXRate,
 	return r, err
 }
 
+func (s *SQLite) PutSecret(ctx context.Context, name string, plaintext []byte) error {
+	if s.box == nil {
+		return fmt.Errorf("secret box not configured")
+	}
+	sealed, err := s.box.Seal(plaintext)
+	if err != nil {
+		return err
+	}
+	_, err = s.db.ExecContext(ctx, `INSERT INTO secrets (name, ciphertext, updated_at) VALUES (?,?,?)
+		ON CONFLICT(name) DO UPDATE SET ciphertext=excluded.ciphertext, updated_at=excluded.updated_at`,
+		name, sealed, nowStamp())
+	return err
+}
+
+func (s *SQLite) GetSecret(ctx context.Context, name string) ([]byte, error) {
+	if s.box == nil {
+		return nil, fmt.Errorf("secret box not configured")
+	}
+	var sealed []byte
+	err := s.db.QueryRowContext(ctx, `SELECT ciphertext FROM secrets WHERE name = ?`, name).Scan(&sealed)
+	if err != nil {
+		return nil, err
+	}
+	return s.box.Open(sealed)
+}
+
+func (s *SQLite) HasSecret(ctx context.Context, name string) (bool, error) {
+	var n int
+	err := s.db.QueryRowContext(ctx, `SELECT COUNT(1) FROM secrets WHERE name = ?`, name).Scan(&n)
+	return n > 0, err
+}
+
+func (s *SQLite) DeleteSecret(ctx context.Context, name string) error {
+	_, err := s.db.ExecContext(ctx, `DELETE FROM secrets WHERE name = ?`, name)
+	return err
+}
+
+func (s *SQLite) HasImportFingerprint(ctx context.Context, fingerprint string) (bool, error) {
+	var n int
+	err := s.db.QueryRowContext(ctx, `SELECT COUNT(1) FROM import_fingerprints WHERE fingerprint = ?`, fingerprint).Scan(&n)
+	return n > 0, err
+}
+
+func (s *SQLite) PutImportFingerprint(ctx context.Context, fingerprint, transactionID string) error {
+	_, err := s.db.ExecContext(ctx, `INSERT OR IGNORE INTO import_fingerprints (fingerprint, transaction_id, created_at) VALUES (?,?,?)`,
+		fingerprint, transactionID, nowStamp())
+	return err
+}
+
+func (s *SQLite) PutQuoteCache(ctx context.Context, symbol string, priceMinor int64, currency, asOf string) error {
+	if asOf == "" {
+		asOf = clock.Now().Format(time.RFC3339)
+	}
+	_, err := s.db.ExecContext(ctx, `INSERT INTO quote_cache (symbol, price_minor, currency, as_of) VALUES (?,?,?,?)
+		ON CONFLICT(symbol) DO UPDATE SET price_minor=excluded.price_minor, currency=excluded.currency, as_of=excluded.as_of`,
+		symbol, priceMinor, currency, asOf)
+	return err
+}
+
+func (s *SQLite) GetQuoteCache(ctx context.Context, symbol string) (int64, string, string, error) {
+	var price int64
+	var currency, asOf string
+	err := s.db.QueryRowContext(ctx, `SELECT price_minor, currency, as_of FROM quote_cache WHERE symbol = ?`, symbol).Scan(&price, &currency, &asOf)
+	return price, currency, asOf, err
+}
+
 func (s *SQLite) Reset(ctx context.Context) error {
-	tables := []string{"commitment_payments", "checkin_balances", "checkins", "transactions", "floor_changes", "commitments", "savings_goals", "deposits", "holdings", "accounts"}
+	tables := []string{"commitment_payments", "checkin_balances", "checkins", "transactions", "floor_changes", "commitments", "savings_goals", "deposits", "holdings", "accounts", "import_fingerprints", "quote_cache"}
 	for _, t := range tables {
 		if _, err := s.db.ExecContext(ctx, "DELETE FROM "+t); err != nil {
 			return err

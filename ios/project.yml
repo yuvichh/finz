@@ -61,6 +61,7 @@ targets:
           - UIInterfaceOrientationLandscapeRight
         NSAppTransportSecurity:
           NSAllowsLocalNetworking: true
+        NSSiriUsageDescription: Finz uses Siri and Shortcuts to log expenses and check Safe-to-Spend.
         ITSAppUsesNonExemptEncryption: false
 schemes:
   Finz:

@@ -39,6 +39,17 @@ The server listens on `:8080`.
 
 Useful REST routes: `/v1/dashboard`, `/v1/accounts`, `/v1/transactions`, `/v1/checkins/preview`, `/v1/checkins`, `/v1/floor`, `/v1/affordability-check`, `/v1/commitments`, `/v1/savings-goals`, `/v1/deposits`, `/v1/holdings`, `/v1/fx-rates`, `/v1/net-worth`, `/v1/dev/seed`.
 
+Phase 2 adds broker sync, live quotes, and imports:
+
+- Zerodha: `PUT /v1/brokers/zerodha/credentials`, `GET /v1/brokers/zerodha/login-url`, `POST /v1/brokers/zerodha/callback`, `POST /v1/brokers/zerodha/sync`
+- INDmoney: `PUT /v1/brokers/indmoney/credentials`, `POST /v1/brokers/indmoney/sync`
+- Vested: `POST /v1/brokers/vested/import`
+- Market: `POST /v1/market/refresh`
+- Imports: `POST /v1/imports/csv/preview`, `POST /v1/imports/csv/commit`, `POST /v1/imports/email-alert`
+- Portfolio: `GET /v1/portfolio/breakdown`
+
+Broker secrets are AES-GCM encrypted in SQLite and never returned in API responses.
+
 ```bash
 # Dashboard
 curl -s http://127.0.0.1:8080/v1/dashboard -H "Authorization: Bearer dev-local-token"
@@ -53,7 +64,7 @@ curl -s http://127.0.0.1:8080/mcp \
 
 ### MCP tools
 
-`get_dashboard`, `get_safe_to_spend`, `add_transaction`, `update_transaction`, `list_transactions`, `preview_bank_checkin`, `commit_bank_checkin`, `update_savings_floor`, `check_affordability`, `get_net_worth`, `list_deposits`, `list_commitments`.
+`get_dashboard`, `get_safe_to_spend`, `add_transaction`, `update_transaction`, `list_transactions`, `preview_bank_checkin`, `commit_bank_checkin`, `update_savings_floor`, `check_affordability`, `get_net_worth`, `list_deposits`, `list_commitments`, `sync_broker`, `refresh_market_prices`, `import_email_alert`, `get_portfolio_breakdown`.
 
 Point any Streamable HTTP MCP client at `http://127.0.0.1:8080/mcp` and send the bearer token.
 
@@ -64,7 +75,7 @@ cd backend
 go test ./...
 ```
 
-SQLite runs in WAL mode via `modernc.org/sqlite`. `DATABASE_URL` is reserved so a Postgres store can replace SQLite later. Broker sync for Zerodha Kite Connect Personal and INDmoney is a Phase 2 adapter in `backend/internal/providers`.
+SQLite runs in WAL mode via `modernc.org/sqlite`. `DATABASE_URL` is reserved so a Postgres store can replace SQLite later. Phase 2 broker adapters live in `backend/internal/brokers`.
 
 ## Run the iOS / iPadOS app
 
@@ -101,6 +112,7 @@ iPhone uses a tab bar and Quick Add. iPad uses a `NavigationSplitView` sidebar w
 | `FINZ_DATA_DIR` | SQLite + token directory, default `backend/data` |
 | `DATABASE_URL` | `sqlite://path` today; Postgres later |
 | `FINZ_DEV=0` | Disable `POST /v1/dev/seed` |
+| `FINZ_SECRET_KEY` | Optional hex/passphrase for broker-secret encryption. Otherwise `data/secret_key` is generated |
 
 ## License
 

@@ -8,7 +8,11 @@ import (
 	"net/http"
 	"strings"
 
+	"finz/internal/brokers/indmoney"
+	"finz/internal/brokers/zerodha"
 	"finz/internal/domain"
+	"finz/internal/imports"
+	"finz/internal/market"
 	"finz/internal/models"
 	"finz/internal/store"
 )
@@ -16,10 +20,18 @@ import (
 type Server struct {
 	Store   store.Store
 	Service *domain.Service
+	Market  *market.Service
 }
 
 func New(st store.Store) *Server {
-	return &Server{Store: st, Service: domain.New(st)}
+	return NewWithMarket(st, market.New(st, nil))
+}
+
+func NewWithMarket(st store.Store, m *market.Service) *Server {
+	if m == nil {
+		m = market.New(st, nil)
+	}
+	return &Server{Store: st, Service: domain.New(st), Market: m}
 }
 
 type rpcReq struct {
@@ -139,6 +151,10 @@ func toolList() []map[string]any {
 		{"name": "get_net_worth", "description": "Net worth broken down by banks, cash, FDs/RDs, Indian stocks, US stocks, and liabilities.", "inputSchema": obj(map[string]any{})},
 		{"name": "list_deposits", "description": "List FDs and RDs with accrued and maturity values.", "inputSchema": obj(map[string]any{})},
 		{"name": "list_commitments", "description": "List monthly bills and EMIs with paid/unpaid status.", "inputSchema": obj(map[string]any{"month": str})},
+		{"name": "sync_broker", "description": "Sync Zerodha or INDmoney holdings into Finz.", "inputSchema": obj(map[string]any{"broker": str}, "broker")},
+		{"name": "refresh_market_prices", "description": "Refresh tracked stock quotes and the USD/INR FX rate.", "inputSchema": obj(map[string]any{})},
+		{"name": "import_email_alert", "description": "Parse a bank, UPI, or card alert email. Set commit=true to log the transaction.", "inputSchema": obj(map[string]any{"text": str, "account_id": str, "commit": map[string]any{"type": "boolean"}}, "text")},
+		{"name": "get_portfolio_breakdown", "description": "Holdings grouped by broker and IN vs US, with P&L in INR and USD.", "inputSchema": obj(map[string]any{})},
 	}
 }
 
@@ -210,6 +226,26 @@ func (s *Server) callTool(ctx context.Context, name string, args map[string]any)
 		payload, err = s.Service.ListDeposits(ctx)
 	case "list_commitments":
 		payload, err = s.Store.ListCommitments(ctx, strArg(args, "month"))
+	case "sync_broker":
+		broker := strings.ToLower(strArg(args, "broker"))
+		switch broker {
+		case "zerodha":
+			payload, err = zerodha.Sync(ctx, s.Store)
+		case "indmoney", "indstocks":
+			payload, err = indmoney.Sync(ctx, s.Store)
+		default:
+			return "", fmt.Errorf("broker must be zerodha or indmoney")
+		}
+	case "refresh_market_prices":
+		payload, err = s.Market.Refresh(ctx)
+	case "import_email_alert":
+		commit := false
+		if v, ok := args["commit"].(bool); ok {
+			commit = v
+		}
+		payload, err = imports.HandleAlert(ctx, s.Store, s.Service, strArg(args, "text"), strArg(args, "account_id"), commit)
+	case "get_portfolio_breakdown":
+		payload, err = s.Service.PortfolioBreakdown(ctx)
 	default:
 		return "", fmt.Errorf("unknown tool %s", name)
 	}

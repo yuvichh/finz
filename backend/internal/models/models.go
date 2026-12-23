@@ -134,6 +134,9 @@ type Holding struct {
 	LatestPriceMinor    *int64  `json:"latest_price_minor,omitempty"`
 	MarketValueMinor    int64   `json:"market_value_minor"`
 	MarketValueINRMinor int64   `json:"market_value_inr_minor"`
+	CostBasisMinor      int64   `json:"cost_basis_minor"`
+	PnLMinor            int64   `json:"pnl_minor"`
+	PnLINRMinor         int64   `json:"pnl_inr_minor"`
 	CreatedAt           string  `json:"created_at"`
 	UpdatedAt           string  `json:"updated_at"`
 }
@@ -256,4 +259,34 @@ type TransactionFilter struct {
 	Type      string
 	Query     string
 	Limit     int
+}
+
+type PortfolioBreakdown struct {
+	AsOf           string                    `json:"as_of"`
+	FXUSDINRMicros int64                     `json:"fx_usdinr_micros"`
+	ByBroker       []PortfolioBrokerGroup    `json:"by_broker"`
+	Indian         PortfolioMarketGroup      `json:"indian"`
+	US             PortfolioMarketGroup      `json:"us"`
+	TotalINRMinor  int64                     `json:"total_inr_minor"`
+	TotalUSDMinor  int64                     `json:"total_usd_minor"`
+	PnLINRMinor    int64                     `json:"pnl_inr_minor"`
+	PnLUSDMinor    int64                     `json:"pnl_usd_minor"`
+}
+
+type PortfolioBrokerGroup struct {
+	Broker        string    `json:"broker"`
+	Holdings      []Holding `json:"holdings"`
+	ValueINRMinor int64     `json:"value_inr_minor"`
+	ValueUSDMinor int64     `json:"value_usd_minor"`
+	PnLINRMinor   int64     `json:"pnl_inr_minor"`
+	PnLUSDMinor   int64     `json:"pnl_usd_minor"`
+}
+
+type PortfolioMarketGroup struct {
+	Market        string    `json:"market"`
+	Holdings      []Holding `json:"holdings"`
+	ValueINRMinor int64     `json:"value_inr_minor"`
+	ValueUSDMinor int64     `json:"value_usd_minor"`
+	PnLINRMinor   int64     `json:"pnl_inr_minor"`
+	PnLUSDMinor   int64     `json:"pnl_usd_minor"`
 }

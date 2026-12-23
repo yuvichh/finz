@@ -6,6 +6,8 @@ struct SettingsView: View {
     @State private var connectionResult = ""
     @State private var payday = 30
     @State private var fxRate = "83.50"
+    @State private var showCSV = false
+    @State private var showAlert = false
 
     var body: some View {
         Form {
@@ -49,6 +51,17 @@ struct SettingsView: View {
                 LabeledContent("Timezone", value: store.remoteSettings?.timezone ?? "Asia/Kolkata")
             }
 
+            Section("Brokers & imports") {
+                NavigationLink("Broker connections & market sync") {
+                    BrokerConnectionsView()
+                }
+                Button("Refresh Quotes & FX") {
+                    Task { await store.refreshQuotesAndFX() }
+                }
+                Button("Import Spendee / bank CSV") { showCSV = true }
+                Button("Paste Bank Alert") { showAlert = true }
+            }
+
             Section("USDINR") {
                 TextField("Rate", text: $fxRate)
                     .keyboardType(.decimalPad)
@@ -73,6 +86,12 @@ struct SettingsView: View {
         .onAppear {
             payday = store.remoteSettings?.paydayDay ?? store.dashboard?.paydayDay ?? 30
             fxRate = MoneyFormat.fxRate(micros: store.fx?.rateMicros)
+        }
+        .sheet(isPresented: $showCSV) {
+            CSVImportSheet().environmentObject(store)
+        }
+        .sheet(isPresented: $showAlert) {
+            BankAlertSheet().environmentObject(store)
         }
     }
 }

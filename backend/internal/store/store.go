@@ -56,12 +56,24 @@ type Store interface {
 
 	ListHoldings(ctx context.Context) ([]models.Holding, error)
 	GetHolding(ctx context.Context, id string) (models.Holding, error)
+	FindHolding(ctx context.Context, broker, symbol, market string) (models.Holding, error)
 	CreateHolding(ctx context.Context, h models.Holding) (models.Holding, error)
 	UpdateHolding(ctx context.Context, h models.Holding) (models.Holding, error)
 	DeleteHolding(ctx context.Context, id string) error
 
 	GetFXRate(ctx context.Context, pair string) (models.FXRate, error)
 	PutFXRate(ctx context.Context, r models.FXRate) (models.FXRate, error)
+
+	PutSecret(ctx context.Context, name string, plaintext []byte) error
+	GetSecret(ctx context.Context, name string) ([]byte, error)
+	HasSecret(ctx context.Context, name string) (bool, error)
+	DeleteSecret(ctx context.Context, name string) error
+
+	HasImportFingerprint(ctx context.Context, fingerprint string) (bool, error)
+	PutImportFingerprint(ctx context.Context, fingerprint, transactionID string) error
+
+	PutQuoteCache(ctx context.Context, symbol string, priceMinor int64, currency, asOf string) error
+	GetQuoteCache(ctx context.Context, symbol string) (priceMinor int64, currency, asOf string, err error)
 
 	Reset(ctx context.Context) error
 }

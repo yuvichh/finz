@@ -4,6 +4,8 @@ struct SpendsView: View {
     @EnvironmentObject private var store: FinzStore
     @Environment(\.colorScheme) private var scheme
     var onEdit: (Transaction) -> Void
+    @State private var showCSV = false
+    @State private var showAlert = false
 
     var body: some View {
         VStack(spacing: 0) {
@@ -26,6 +28,18 @@ struct SpendsView: View {
         }
         .background(FinzTheme.background(scheme).ignoresSafeArea())
         .searchable(text: $store.searchText, prompt: "Search spends")
+        .toolbar {
+            ToolbarItem(placement: .topBarLeading) {
+                Menu {
+                    Button("Import CSV") { showCSV = true }
+                    Button("Paste Bank Alert") { showAlert = true }
+                } label: {
+                    Image(systemName: "square.and.arrow.down")
+                }
+            }
+        }
+        .sheet(isPresented: $showCSV) { CSVImportSheet().environmentObject(store) }
+        .sheet(isPresented: $showAlert) { BankAlertSheet().environmentObject(store) }
         .onChange(of: store.selectedMonth) { _, _ in
             Task { await store.refreshTransactions() }
         }

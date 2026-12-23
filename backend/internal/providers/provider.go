@@ -6,8 +6,8 @@ import (
 	"finz/internal/models"
 )
 
-// Broker is the Phase 2 adapter surface for Zerodha Kite Connect Personal
-// and INDmoney API sync. Phase 1 ships a no-op registry so holdings stay manual.
+// Broker is the adapter surface for Zerodha Kite Connect Personal
+// and INDmoney API sync. Live clients live in internal/brokers.
 type Broker interface {
 	Name() string
 	SyncHoldings(ctx context.Context) ([]models.Holding, error)
@@ -53,4 +53,4 @@ type constError string
 
 func (e constError) Error() string { return string(e) }
 
-const ErrNotConfigured = constError("broker sync is not configured in Phase 1")
+const ErrNotConfigured = constError("broker sync is not configured")

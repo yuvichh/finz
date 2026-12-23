@@ -23,6 +23,9 @@ final class FinzStore: ObservableObject {
     @Published var netWorth: NetWorth?
     @Published var fx: FXRate?
     @Published var remoteSettings: AppSettingsPayload?
+    @Published var brokerStatus: BrokerStatusResponse?
+    @Published var portfolio: PortfolioBreakdown?
+    @Published var displayUSD = false
 
     @Published var selectedMonth: String = IST.monthString()
     @Published var searchText = ""
@@ -108,6 +111,8 @@ final class FinzStore: ObservableObject {
             async let nw = client.netWorth()
             async let fxRate = client.fxRates()
             async let st = client.settings()
+            async let br = client.brokerStatus()
+            async let pb = client.portfolioBreakdown()
 
             dashboard = try await dash
             accounts = try await acc
@@ -120,6 +125,8 @@ final class FinzStore: ObservableObject {
             netWorth = try await nw
             fx = try await fxRate
             remoteSettings = try await st
+            brokerStatus = try? await br
+            portfolio = try? await pb
             usingMock = false
             statusMessage = nil
         } catch {
@@ -508,6 +515,153 @@ final class FinzStore: ObservableObject {
         }
     }
 
+    func deleteHolding(_ id: String) async {
+        if usingMock {
+            mock.snapshot.holdings.removeAll { $0.id == id }
+            applyMock()
+            return
+        }
+        guard let client else { return }
+        do {
+            try await client.deleteHolding(id: id)
+            await refreshAll()
+        } catch {
+            lastError = error.localizedDescription
+        }
+    }
+
+    func deleteDeposit(_ id: String) async {
+        if usingMock {
+            mock.snapshot.deposits.removeAll { $0.id == id }
+            applyMock()
+            return
+        }
+        guard let client else { return }
+        do {
+            try await client.deleteDeposit(id: id)
+            await refreshAll()
+        } catch {
+            lastError = error.localizedDescription
+        }
+    }
+
+    func saveZerodhaCredentials(apiKey: String, apiSecret: String) async {
+        guard let client, !usingMock else {
+            lastError = "Connect to the backend to save broker credentials."
+            return
+        }
+        do {
+            _ = try await client.saveZerodhaCredentials(apiKey: apiKey, apiSecret: apiSecret)
+            brokerStatus = try await client.brokerStatus()
+        } catch {
+            lastError = error.localizedDescription
+        }
+    }
+
+    func zerodhaLoginURL() async -> String? {
+        guard let client, !usingMock else { return nil }
+        do {
+            return try await client.zerodhaLoginURL().loginUrl
+        } catch {
+            lastError = error.localizedDescription
+            return nil
+        }
+    }
+
+    func submitZerodhaToken(requestToken: String?, accessToken: String?) async {
+        guard let client, !usingMock else { return }
+        do {
+            _ = try await client.zerodhaCallback(requestToken: requestToken, accessToken: accessToken)
+            brokerStatus = try await client.brokerStatus()
+        } catch {
+            lastError = error.localizedDescription
+        }
+    }
+
+    func syncBroker(_ broker: String) async {
+        guard let client, !usingMock else {
+            lastError = "Connect to the backend to sync brokers."
+            return
+        }
+        do {
+            if broker == "zerodha" {
+                _ = try await client.syncZerodha()
+            } else {
+                _ = try await client.syncIndmoney()
+            }
+            await refreshAll()
+        } catch {
+            lastError = error.localizedDescription
+        }
+    }
+
+    func saveIndmoneyToken(_ token: String) async {
+        guard let client, !usingMock else { return }
+        do {
+            _ = try await client.saveIndmoneyToken(token)
+            brokerStatus = try await client.brokerStatus()
+        } catch {
+            lastError = error.localizedDescription
+        }
+    }
+
+    func importVestedCSV(_ csv: String) async {
+        guard let client, !usingMock else { return }
+        do {
+            _ = try await client.importVested(csv: csv, commit: true)
+            await refreshAll()
+        } catch {
+            lastError = error.localizedDescription
+        }
+    }
+
+    func refreshQuotesAndFX() async {
+        guard let client, !usingMock else {
+            lastError = "Connect to the backend to refresh quotes."
+            return
+        }
+        do {
+            _ = try await client.refreshMarket()
+            await refreshAll()
+        } catch {
+            lastError = error.localizedDescription
+        }
+    }
+
+    func previewCSV(_ csv: String, accountId: String?) async -> CSVPreviewResponse? {
+        guard let client, !usingMock else { return nil }
+        do {
+            return try await client.previewCSV(csv, accountId: accountId)
+        } catch {
+            lastError = error.localizedDescription
+            return nil
+        }
+    }
+
+    func commitCSV(_ csv: String, accountId: String?) async -> CSVCommitResponse? {
+        guard let client, !usingMock else { return nil }
+        do {
+            let result = try await client.commitCSV(csv, accountId: accountId)
+            await refreshAll()
+            return result
+        } catch {
+            lastError = error.localizedDescription
+            return nil
+        }
+    }
+
+    func parseBankAlert(_ text: String, commit: Bool) async -> AlertResult? {
+        guard let client, !usingMock else { return nil }
+        do {
+            let result = try await client.parseAlert(text, accountId: nil, commit: commit)
+            if commit { await refreshAll() }
+            return result
+        } catch {
+            lastError = error.localizedDescription
+            return nil
+        }
+    }
+
     func seedBackend() async {
         guard let client else { return }
         do {
@@ -551,5 +705,7 @@ final class FinzStore: ObservableObject {
         remoteSettings = mock.snapshot.settings
         dashboard = mock.dashboard()
         netWorth = mock.netWorth()
+        portfolio = nil
+        brokerStatus = nil
     }
 }

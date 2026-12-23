@@ -8,6 +8,10 @@ struct NetWorthView: View {
     @State private var showHolding = false
     @State private var editingAccount: Account?
     @State private var editingHolding: Holding?
+    @State private var editingDeposit: Deposit?
+    @State private var showDeposit = false
+    @State private var selectedHolding: Holding.ID?
+    @State private var selectedDeposit: Deposit.ID?
 
     var body: some View {
         ScrollView {
@@ -33,6 +37,8 @@ struct NetWorthView: View {
                 Menu {
                     Button("Add account") { editingAccount = nil; showAccount = true }
                     Button("Add holding") { editingHolding = nil; showHolding = true }
+                    Button("Add FD / RD") { editingDeposit = nil; showDeposit = true }
+                    Button("Refresh Quotes & FX") { Task { await store.refreshQuotesAndFX() } }
                 } label: {
                     Image(systemName: "plus")
                 }
@@ -43,6 +49,9 @@ struct NetWorthView: View {
         }
         .sheet(isPresented: $showHolding) {
             HoldingEditor(existing: editingHolding).environmentObject(store)
+        }
+        .sheet(isPresented: $showDeposit) {
+            DepositEditor(existing: editingDeposit).environmentObject(store)
         }
     }
 
@@ -56,6 +65,16 @@ struct NetWorthView: View {
                 Text("Investments stay separate from Safe-to-Spend.")
                     .font(.caption)
                     .foregroundStyle(.secondary)
+                Picker("Display", selection: $store.displayUSD) {
+                    Text("INR").tag(false)
+                    Text("USD").tag(true)
+                }
+                .pickerStyle(.segmented)
+                if let pnl = store.portfolio?.pnlInrMinor {
+                    Text("Live P&L \(store.displayUSD ? MoneyFormat.usd(minor: store.portfolio?.pnlUsdMinor ?? 0, signed: true) : MoneyFormat.inr(minor: pnl, signed: true))")
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundStyle((pnl >= 0) ? FinzTheme.positive : FinzTheme.negative)
+                }
                 LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 10) {
                     metric("Banks", store.netWorth?.banksMinor)
                     metric("Cash", store.netWorth?.cashMinor)
@@ -116,14 +135,25 @@ struct NetWorthView: View {
         FinzCard {
             VStack(alignment: .leading, spacing: 10) {
                 SectionLabel(title: "FD / RD")
+                HStack {
+                    Spacer()
+                    Button("Add") { editingDeposit = nil; showDeposit = true }
+                        .font(.caption.weight(.semibold))
+                }
                 if sizeClass == .regular {
-                    Table(store.deposits) {
+                    Table(store.deposits, selection: $selectedDeposit) {
                         TableColumn("Institution") { Text($0.institution ?? "—") }
                         TableColumn("Type") { Text($0.depositType.label) }
                         TableColumn("Accrued") { MoneyText(minor: $0.accruedValueMinor ?? 0, font: .caption) }
                         TableColumn("Maturity") { MoneyText(minor: $0.maturityValueMinor ?? 0, font: .caption) }
                     }
                     .frame(minHeight: 160)
+                    .onChange(of: selectedDeposit) { _, id in
+                        if let id, let deposit = store.deposits.first(where: { $0.id == id }) {
+                            editingDeposit = deposit
+                            showDeposit = true
+                        }
+                    }
                 } else {
                     ForEach(store.deposits) { deposit in
                         HStack {
@@ -133,6 +163,10 @@ struct NetWorthView: View {
                             }
                             Spacer()
                             MoneyText(minor: deposit.accruedValueMinor ?? 0, font: .subheadline)
+                        }
+                        .onTapGesture {
+                            editingDeposit = deposit
+                            showDeposit = true
                         }
                     }
                 }
@@ -152,42 +186,94 @@ struct NetWorthView: View {
                 Text("Zerodha, INDmoney, and Vested stay out of Safe-to-Spend.")
                     .font(.caption)
                     .foregroundStyle(.secondary)
+                Button("Refresh Quotes & FX") {
+                    Task { await store.refreshQuotesAndFX() }
+                }
+                .font(.caption.weight(.semibold))
                 if sizeClass == .regular {
-                    Table(store.holdings) {
+                    Table(store.holdings, selection: $selectedHolding) {
                         TableColumn("Broker") { Text($0.brokerKind.label) }
                         TableColumn("Symbol") { Text($0.symbol ?? "—") }
                         TableColumn("Market") { Text($0.market ?? "—") }
                         TableColumn("Qty") { Text(String(format: "%.2f", $0.quantity ?? 0)) }
                         TableColumn("Value") {
-                            MoneyText(minor: $0.marketValueMinor ?? 0, currency: $0.currency ?? "INR", font: .caption)
+                            holdingValueText($0)
                         }
-                        TableColumn("INR") { MoneyText(minor: $0.marketValueInrMinor ?? 0, font: .caption) }
+                        TableColumn("P&L") {
+                            pnlText($0)
+                        }
                     }
                     .frame(minHeight: 220)
-                } else {
-                    ForEach(store.holdings) { holding in
-                        HStack {
-                            VStack(alignment: .leading, spacing: 2) {
-                                Text(holding.symbol ?? "Holding").font(.body.weight(.medium))
-                                Text("\(holding.brokerKind.label) · \(holding.market ?? "")")
-                                    .font(.caption)
-                                    .foregroundStyle(.secondary)
-                            }
-                            Spacer()
-                            VStack(alignment: .trailing) {
-                                MoneyText(minor: holding.marketValueMinor ?? 0, currency: holding.currency ?? "INR", font: .subheadline)
-                                MoneyText(minor: holding.marketValueInrMinor ?? 0, font: .caption)
-                                    .foregroundStyle(.secondary)
-                            }
-                        }
-                        .onTapGesture {
+                    .onChange(of: selectedHolding) { _, id in
+                        if let id, let holding = store.holdings.first(where: { $0.id == id }) {
                             editingHolding = holding
                             showHolding = true
+                        }
+                    }
+                } else {
+                    ForEach(groupedHoldings, id: \.broker) { group in
+                        Text(group.label)
+                            .font(.caption.weight(.semibold))
+                            .foregroundStyle(.secondary)
+                        ForEach(group.items) { holding in
+                            HStack {
+                                VStack(alignment: .leading, spacing: 2) {
+                                    Text(holding.symbol ?? "Holding").font(.body.weight(.medium))
+                                    Text("\(holding.brokerKind.label) · \(holding.market ?? "")")
+                                        .font(.caption)
+                                        .foregroundStyle(.secondary)
+                                }
+                                Spacer()
+                                VStack(alignment: .trailing) {
+                                    holdingValueText(holding)
+                                    pnlText(holding)
+                                }
+                            }
+                            .onTapGesture {
+                                editingHolding = holding
+                                showHolding = true
+                            }
                         }
                     }
                 }
             }
         }
+    }
+
+    private var groupedHoldings: [(broker: String, label: String, items: [Holding])] {
+        let order = ["zerodha", "indmoney", "vested", "manual"]
+        return order.compactMap { key in
+            let items = store.holdings.filter { ($0.broker ?? "manual") == key }
+            guard !items.isEmpty else { return nil }
+            return (key, Broker(rawValue: key)?.label ?? key, items)
+        }
+    }
+
+    @ViewBuilder
+    private func holdingValueText(_ holding: Holding) -> some View {
+        if store.displayUSD {
+            let usd = (holding.currency ?? "INR").uppercased() == "USD"
+                ? (holding.marketValueMinor ?? 0)
+                : usdFromINR(holding.marketValueInrMinor ?? 0)
+            MoneyText(minor: usd, currency: "USD", font: .caption)
+        } else {
+            MoneyText(minor: holding.marketValueInrMinor ?? holding.marketValueMinor ?? 0, font: .caption)
+        }
+    }
+
+    @ViewBuilder
+    private func pnlText(_ holding: Holding) -> some View {
+        let pnl = store.displayUSD
+            ? ((holding.currency ?? "").uppercased() == "USD" ? (holding.pnlMinor ?? 0) : usdFromINR(holding.pnlInrMinor ?? 0))
+            : (holding.pnlInrMinor ?? holding.pnlMinor ?? 0)
+        MoneyText(minor: pnl, currency: store.displayUSD ? "USD" : "INR", signed: true, font: .caption2)
+            .foregroundStyle(pnl >= 0 ? FinzTheme.positive : FinzTheme.negative)
+    }
+
+    private func usdFromINR(_ inr: Int64) -> Int64 {
+        let rate = store.fx?.rateMicros ?? store.netWorth?.fxUsdinrMicros ?? 83_500_000
+        guard rate != 0 else { return 0 }
+        return (inr * 1_000_000) / rate
     }
 
     private func metric(_ title: String, _ value: Int64?) -> some View {
@@ -297,6 +383,14 @@ struct HoldingEditor: View {
                 TextField("Quantity", text: $quantity).keyboardType(.decimalPad)
                 TextField("Avg buy price", text: $avg).keyboardType(.decimalPad)
                 TextField("Latest price", text: $latest).keyboardType(.decimalPad)
+                if existing != nil {
+                    Button("Delete holding", role: .destructive) {
+                        Task {
+                            if let id = existing?.id { await store.deleteHolding(id) }
+                            dismiss()
+                        }
+                    }
+                }
             }
             .navigationTitle(existing == nil ? "New holding" : "Edit holding")
             .toolbar {
