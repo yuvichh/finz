@@ -2,7 +2,6 @@ package imports
 
 import (
 	"context"
-	"path/filepath"
 	"testing"
 
 	"finz/internal/domain"
@@ -11,10 +10,7 @@ import (
 )
 
 func TestSpendeeAndSBIDedupe(t *testing.T) {
-	st, err := store.OpenSQLite(filepath.Join(t.TempDir(), "finz.db"))
-	if err != nil {
-		t.Fatal(err)
-	}
+	st := store.OpenForTest(t)
 	t.Cleanup(func() { _ = st.Close() })
 	ctx := context.Background()
 	acct, err := st.CreateAccount(ctx, models.Account{Name: "SBI Savings", Type: models.AccountBank, Institution: "SBI", Currency: "INR", BalanceMinor: 10000000, IncludeInSafeToSpend: true})
@@ -117,10 +113,7 @@ func TestEmailAlerts(t *testing.T) {
 }
 
 func TestEmailCommit(t *testing.T) {
-	st, err := store.OpenSQLite(filepath.Join(t.TempDir(), "finz.db"))
-	if err != nil {
-		t.Fatal(err)
-	}
+	st := store.OpenForTest(t)
 	t.Cleanup(func() { _ = st.Close() })
 	ctx := context.Background()
 	if _, err := st.CreateAccount(ctx, models.Account{Name: "SBI Savings", Type: models.AccountBank, Institution: "SBI", Currency: "INR", BalanceMinor: 10000000, IncludeInSafeToSpend: true}); err != nil {

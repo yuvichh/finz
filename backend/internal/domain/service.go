@@ -2,7 +2,6 @@ package domain
 
 import (
 	"context"
-	"database/sql"
 	"fmt"
 	"math"
 	"strings"
@@ -386,7 +385,7 @@ func holdingValue(h models.Holding, fxMicros int64) models.Holding {
 
 func (s *Service) ListHoldings(ctx context.Context) ([]models.Holding, error) {
 	fx, err := s.Store.GetFXRate(ctx, "USDINR")
-	if err != nil && err != sql.ErrNoRows {
+	if err != nil && !store.IsNotFound(err) {
 		return nil, err
 	}
 	items, err := s.Store.ListHoldings(ctx)

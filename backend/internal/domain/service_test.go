@@ -2,7 +2,6 @@ package domain
 
 import (
 	"context"
-	"path/filepath"
 	"testing"
 	"time"
 
@@ -13,10 +12,7 @@ import (
 
 func testService(t *testing.T) (*Service, store.Store) {
 	t.Helper()
-	st, err := store.OpenSQLite(filepath.Join(t.TempDir(), "finz.db"))
-	if err != nil {
-		t.Fatal(err)
-	}
+	st := store.OpenForTest(t)
 	t.Cleanup(func() { _ = st.Close() })
 	return New(st), st
 }

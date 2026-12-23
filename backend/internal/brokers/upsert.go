@@ -2,7 +2,6 @@ package brokers
 
 import (
 	"context"
-	"database/sql"
 	"fmt"
 	"strings"
 
@@ -11,12 +10,12 @@ import (
 )
 
 type SyncResult struct {
-	Broker          string           `json:"broker"`
-	HoldingsUpserted int             `json:"holdings_upserted"`
-	PositionsSeen   int              `json:"positions_seen"`
-	CashMinor       *int64           `json:"cash_minor,omitempty"`
-	Currency        string           `json:"currency,omitempty"`
-	Holdings        []models.Holding `json:"holdings"`
+	Broker           string           `json:"broker"`
+	HoldingsUpserted int              `json:"holdings_upserted"`
+	PositionsSeen    int              `json:"positions_seen"`
+	CashMinor        *int64           `json:"cash_minor,omitempty"`
+	Currency         string           `json:"currency,omitempty"`
+	Holdings         []models.Holding `json:"holdings"`
 }
 
 func UpsertHolding(ctx context.Context, st store.Store, h models.Holding) (models.Holding, error) {
@@ -38,7 +37,7 @@ func UpsertHolding(ctx context.Context, st store.Store, h models.Holding) (model
 		}
 	}
 	existing, err := st.FindHolding(ctx, h.Broker, h.Symbol, h.Market)
-	if err == sql.ErrNoRows {
+	if store.IsNotFound(err) {
 		return st.CreateHolding(ctx, h)
 	}
 	if err != nil {

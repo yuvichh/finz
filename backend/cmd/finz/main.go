@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"database/sql"
 	"flag"
 	"fmt"
 	"log"
@@ -15,9 +16,18 @@ import (
 	"finz/internal/mcp"
 	"finz/internal/seed"
 	"finz/internal/store"
+
+	_ "github.com/jackc/pgx/v5/stdlib"
 )
 
 func main() {
+	if len(os.Args) > 1 && os.Args[1] == "migrate" {
+		if err := runMigrate(os.Args[2:]); err != nil {
+			log.Fatal(err)
+		}
+		return
+	}
+
 	seedFlag := flag.Bool("seed", false, "reset and load demo data on start")
 	flag.Parse()
 
@@ -25,11 +35,7 @@ func main() {
 	if err != nil {
 		log.Fatal(err)
 	}
-	path, err := cfg.SQLitePath()
-	if err != nil {
-		log.Fatal(err)
-	}
-	st, err := store.OpenSQLite(path)
+	st, err := store.OpenPostgres(context.Background(), cfg.DatabaseURL, cfg.DataDir)
 	if err != nil {
 		log.Fatal(err)
 	}
@@ -54,8 +60,32 @@ func main() {
 	} else {
 		fmt.Fprintf(os.Stderr, "Using API token from env or %s/api_token\n", cfg.DataDir)
 	}
-	log.Printf("Finz listening on %s  docs=/docs  mcp=/mcp  db=%s", cfg.Addr, path)
+	log.Printf("Finz listening on %s  docs=/docs  mcp=/mcp", cfg.Addr)
 	if err := http.ListenAndServe(cfg.Addr, handler); err != nil {
 		log.Fatal(err)
+	}
+}
+
+func runMigrate(args []string) error {
+	cfg, err := config.Load()
+	if err != nil {
+		return err
+	}
+	db, err := sql.Open("pgx", cfg.DatabaseURL)
+	if err != nil {
+		return err
+	}
+	defer db.Close()
+	dir := "up"
+	if len(args) > 0 {
+		dir = args[0]
+	}
+	switch dir {
+	case "up":
+		return store.Migrate(db)
+	case "down":
+		return store.MigrateDown(db)
+	default:
+		return fmt.Errorf("usage: finz migrate [up|down]")
 	}
 }

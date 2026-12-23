@@ -39,9 +39,9 @@ type CSVPreview struct {
 }
 
 type CSVCommitResult struct {
-	Preview      CSVPreview            `json:"preview"`
-	Imported     []models.Transaction  `json:"imported"`
-	SkippedDupes int                   `json:"skipped_dupes"`
+	Preview      CSVPreview           `json:"preview"`
+	Imported     []models.Transaction `json:"imported"`
+	SkippedDupes int                  `json:"skipped_dupes"`
 }
 
 func PreviewCSV(ctx context.Context, st store.Store, csvText, accountID string) (CSVPreview, error) {

@@ -5,7 +5,6 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
-	"path/filepath"
 	"testing"
 
 	"finz/internal/store"
@@ -37,10 +36,7 @@ func TestSyncIndianAndUS(t *testing.T) {
 	t.Setenv("FINZ_INDSTOCKS_BASE", in.URL)
 	t.Setenv("FINZ_INDMONEY_GLOBAL_BASE", us.URL)
 
-	st, err := store.OpenSQLite(filepath.Join(t.TempDir(), "finz.db"))
-	if err != nil {
-		t.Fatal(err)
-	}
+	st := store.OpenForTest(t)
 	t.Cleanup(func() { _ = st.Close() })
 	ctx := context.Background()
 	if err := SaveToken(ctx, st, "tok"); err != nil {
