@@ -6,10 +6,16 @@ struct FinzApp: App {
 
     var body: some Scene {
         WindowGroup {
-            RootView()
-                .environmentObject(store)
-                .tint(FinzTheme.gold)
-                .task { await store.bootstrap() }
+            Group {
+                if store.needsSetup {
+                    SetupView()
+                } else {
+                    RootView()
+                }
+            }
+            .environmentObject(store)
+            .tint(FinzTheme.gold)
+            .task { await store.bootstrap() }
         }
     }
 }

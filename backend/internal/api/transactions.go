@@ -34,10 +34,11 @@ func (s *Server) transactionRoutes(sec []map[string][]string) {
 				Category    string         `json:"category,omitempty"`
 				Note        string         `json:"note,omitempty"`
 				OccurredOn  string         `json:"occurred_on,omitempty"`
+				ClientID    string         `json:"client_id,omitempty"`
 			}
 		}) (*struct{ Body models.Transaction }, error) {
 			t, err := s.Service.ApplyTransaction(ctx, models.Transaction{
-				AccountID: in.Body.AccountID, AmountMinor: in.Body.AmountMinor, Type: in.Body.Type, Category: in.Body.Category, Note: in.Body.Note, OccurredOn: in.Body.OccurredOn,
+				AccountID: in.Body.AccountID, AmountMinor: in.Body.AmountMinor, Type: in.Body.Type, Category: in.Body.Category, Note: in.Body.Note, OccurredOn: in.Body.OccurredOn, ClientID: in.Body.ClientID,
 			}, true, nil)
 			if err != nil {
 				return nil, huma.Error400BadRequest(err.Error())

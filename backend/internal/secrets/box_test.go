@@ -28,6 +28,13 @@ func TestSealOpenRoundTrip(t *testing.T) {
 	}
 }
 
+func TestLoadRequiresEnvKey(t *testing.T) {
+	t.Setenv("FINZ_SECRET_KEY", "")
+	if _, err := Load(t.TempDir(), true); err == nil {
+		t.Fatal("expected missing FINZ_SECRET_KEY error")
+	}
+}
+
 func TestLoadOrCreatePersists(t *testing.T) {
 	dir := t.TempDir()
 	a, err := LoadOrCreate(dir)

@@ -15,6 +15,12 @@ struct BrokerConnectionsView: View {
 
     var body: some View {
         Form {
+            Section {
+                Text("These screens connect brokerage accounts for holdings. Finz does not link bank accounts. Bank and cash balances are entered or checked in by you.")
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+            }
+
             Section("Zerodha Kite Connect Personal") {
                 LabeledContent("Status", value: store.brokerStatus?.zerodha?.hasAccessToken == true ? "Session ready" : (store.brokerStatus?.zerodha?.configured == true ? "Needs daily login" : "Not configured"))
                 if let hint = store.brokerStatus?.zerodha?.apiKeyHint, !hint.isEmpty {

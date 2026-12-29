@@ -45,6 +45,14 @@ struct APIClient {
         _ = try await raw(method: "GET", path: "/healthz", authorized: false)
     }
 
+    func ready() async throws {
+        _ = try await raw(method: "GET", path: "/readyz", authorized: false)
+    }
+
+    func dashboardAuthorized() async throws -> Dashboard {
+        try await get("/v1/dashboard")
+    }
+
     func dashboard() async throws -> Dashboard {
         try await get("/v1/dashboard")
     }
@@ -141,6 +149,11 @@ struct APIClient {
         try await send("PATCH", "/v1/savings-goals/\(id)", body: body)
     }
 
+    func contributeSavingsGoal(id: String, amountMinor: Int64) async throws -> SavingsGoal {
+        struct Body: Codable { var amountMinor: Int64 }
+        return try await send("POST", "/v1/savings-goals/\(id)/contribute", body: Body(amountMinor: amountMinor))
+    }
+
     func deleteSavingsGoal(id: String) async throws {
         try await sendEmpty("DELETE", "/v1/savings-goals/\(id)")
     }
@@ -155,6 +168,14 @@ struct APIClient {
 
     func updateDeposit(id: String, _ body: DepositWrite) async throws -> Deposit {
         try await send("PATCH", "/v1/deposits/\(id)", body: body)
+    }
+
+    func closeDeposit(id: String, closedValueMinor: Int64?, creditAccountId: String?) async throws -> Deposit {
+        struct Body: Codable {
+            var closedValueMinor: Int64?
+            var creditAccountId: String?
+        }
+        return try await send("POST", "/v1/deposits/\(id)/close", body: Body(closedValueMinor: closedValueMinor, creditAccountId: creditAccountId))
     }
 
     func deleteDeposit(id: String) async throws {

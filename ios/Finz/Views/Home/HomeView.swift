@@ -18,9 +18,23 @@ struct HomeView: View {
                 if let message = store.statusMessage {
                     StatusBanner(text: message, tone: .warning)
                 }
-                if sizeClass == .regular {
+                if let error = store.lastError, store.dashboard == nil, !store.usingMock {
+                    StatusBanner(text: error, tone: .warning)
+                    Button("Retry") { Task { await store.refreshAll() } }
+                }
+                if store.dashboard == nil && !store.usingMock {
+                    FinzCard {
+                        VStack(alignment: .leading, spacing: 8) {
+                            Text("No live balances")
+                                .font(.headline)
+                            Text("Finz will not show sample figures as your money. Reconnect to the server, or choose demo data in Settings.")
+                                .font(.footnote)
+                                .foregroundStyle(.secondary)
+                        }
+                    }
+                } else if sizeClass == .regular {
                     padDashboard
-                } else {
+                } else if store.dashboard != nil || store.usingMock {
                     phoneDashboard
                 }
             }

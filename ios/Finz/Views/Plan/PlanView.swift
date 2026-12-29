@@ -10,6 +10,7 @@ struct PlanView: View {
     @State private var editingCommitment: Commitment?
     @State private var editingGoal: SavingsGoal?
     @State private var editingDeposit: Deposit?
+    @State private var contributingGoal: SavingsGoal?
     @State private var selectedDeposit: Deposit.ID?
 
     var body: some View {
@@ -46,6 +47,9 @@ struct PlanView: View {
         }
         .sheet(isPresented: $showGoal) {
             GoalEditor(existing: editingGoal).environmentObject(store)
+        }
+        .sheet(item: $contributingGoal) { goal in
+            GoalContributeSheet(goal: goal).environmentObject(store)
         }
         .sheet(isPresented: $showDeposit) {
             DepositEditor(existing: editingDeposit).environmentObject(store)
@@ -125,6 +129,8 @@ struct PlanView: View {
                                 .font(.caption2)
                                 .foregroundStyle(.secondary)
                         }
+                        Button("Contribute") { contributingGoal = goal }
+                            .font(.caption.weight(.semibold))
                     }
                     .onTapGesture {
                         editingGoal = goal
@@ -173,6 +179,7 @@ struct PlanView: View {
             if let id, let deposit = store.deposits.first(where: { $0.id == id }) {
                 editingDeposit = deposit
                 showDeposit = true
+                selectedDeposit = nil
             }
         }
     }
@@ -198,7 +205,7 @@ struct PlanView: View {
                     MoneyText(minor: deposit.maturityValueMinor ?? 0, font: .subheadline)
                 }
             }
-            Text("Matures \(IST.displayDate(deposit.maturityDate))")
+            Text(deposit.isClosed ? "Closed \(IST.displayDate(deposit.closedOn))" : "Matures \(IST.displayDate(deposit.maturityDate))")
                 .font(.caption)
                 .foregroundStyle(.secondary)
         }
@@ -316,6 +323,41 @@ struct GoalEditor: View {
     }
 }
 
+struct GoalContributeSheet: View {
+    @EnvironmentObject private var store: FinzStore
+    @Environment(\.dismiss) private var dismiss
+    var goal: SavingsGoal
+    @State private var amount = ""
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                Text(goal.name ?? "Goal")
+                TextField("Contribution (₹)", text: $amount)
+                    .keyboardType(.decimalPad)
+                Text("This updates the goal total. It does not move money between accounts.")
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+            }
+            .navigationTitle("Contribute")
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) { Button("Close") { dismiss() } }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Add") {
+                        Task {
+                            if let minor = MoneyFormat.parseMajorToMinor(amount) {
+                                await store.contributeGoal(goal.id, amountMinor: minor)
+                            }
+                            dismiss()
+                        }
+                    }
+                    .disabled(MoneyFormat.parseMajorToMinor(amount) == nil)
+                }
+            }
+        }
+    }
+}
+
 struct DepositEditor: View {
     @EnvironmentObject private var store: FinzStore
     @Environment(\.dismiss) private var dismiss
@@ -327,7 +369,7 @@ struct DepositEditor: View {
     @State private var rate = "7.00"
     @State private var compounding = 4
     @State private var start = Date()
-    @State private var maturity = Date()
+    @State private var maturity = Calendar.current.date(byAdding: .year, value: 1, to: Date()) ?? Date()
 
     var body: some View {
         NavigationStack {
@@ -345,6 +387,14 @@ struct DepositEditor: View {
                 DatePicker("Start", selection: $start, displayedComponents: .date)
                 DatePicker("Maturity", selection: $maturity, displayedComponents: .date)
                 if existing != nil {
+                    Button("Close deposit") {
+                        Task {
+                            if let id = existing?.id {
+                                await store.closeDeposit(id, creditAccountId: store.spendAccounts.first?.id)
+                            }
+                            dismiss()
+                        }
+                    }
                     Button("Delete deposit", role: .destructive) {
                         Task {
                             if let id = existing?.id { await store.deleteDeposit(id) }

@@ -150,15 +150,7 @@ final class MockEngine {
             usStocksInrMinor: us,
             liabilitiesMinor: liabilities,
             totalAssetsMinor: assets,
-            netWorthMinor: assets - liabilities,
-            breakdown: [
-                "banks": banks,
-                "cash": cash,
-                "deposits": deposits,
-                "indian_stocks": indian,
-                "us_stocks_inr": us,
-                "liabilities": liabilities
-            ]
+            netWorthMinor: assets - liabilities
         )
     }
 

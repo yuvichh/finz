@@ -152,6 +152,7 @@ struct NetWorthView: View {
                         if let id, let deposit = store.deposits.first(where: { $0.id == id }) {
                             editingDeposit = deposit
                             showDeposit = true
+                            selectedDeposit = nil
                         }
                     }
                 } else {

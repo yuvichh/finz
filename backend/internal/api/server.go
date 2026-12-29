@@ -5,6 +5,7 @@ import (
 	"net/http"
 
 	"finz/internal/domain"
+	"finz/internal/httpserver"
 	"finz/internal/market"
 	"finz/internal/models"
 	"finz/internal/seed"
@@ -28,8 +29,9 @@ type Server struct {
 func New(st store.Store, allowDevSeed bool) *Server {
 	r := chi.NewMux()
 	r.Use(middleware.RequestID)
-	r.Use(middleware.RealIP)
 	r.Use(middleware.Recoverer)
+	r.Use(httpserver.LimitBody(2 << 20))
+	r.Use(httpserver.AccessLog(httpserver.NewLogger()))
 	r.Use(cors)
 
 	cfg := huma.DefaultConfig("Finz API", "1.0.0")
@@ -42,6 +44,15 @@ func New(st store.Store, allowDevSeed bool) *Server {
 	s.routes()
 	r.Get("/healthz", func(w http.ResponseWriter, _ *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
+		_, _ = w.Write([]byte(`{"ok":true,"service":"finz"}`))
+	})
+	r.Get("/readyz", func(w http.ResponseWriter, req *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		if err := st.Ping(req.Context()); err != nil {
+			w.WriteHeader(http.StatusServiceUnavailable)
+			_, _ = w.Write([]byte(`{"ok":false,"service":"finz","detail":"database unavailable"}`))
+			return
+		}
 		_, _ = w.Write([]byte(`{"ok":true,"service":"finz"}`))
 	})
 	return s

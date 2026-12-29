@@ -77,7 +77,7 @@ func OpenForTest(t *testing.T) Store {
 		if err != nil {
 			return
 		}
-		defer cleanup.Close(context.Background())
+		defer func() { _ = cleanup.Close(context.Background()) }()
 		_, _ = cleanup.Exec(context.Background(), "DROP SCHEMA IF EXISTS "+schemaName+" CASCADE")
 	})
 	return st

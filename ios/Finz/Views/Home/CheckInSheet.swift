@@ -43,6 +43,9 @@ struct CheckInSheet: View {
                         Task { await runPreview() }
                     }
                     .disabled(loading)
+                    if preview == nil, let error = store.lastError {
+                        Text(error).font(.footnote).foregroundStyle(.secondary)
+                    }
                 }
 
                 if let preview {

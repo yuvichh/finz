@@ -15,11 +15,16 @@ import (
 
 func testHandler(t *testing.T) http.Handler {
 	t.Helper()
+	return testHandlerWithSeed(t, true)
+}
+
+func testHandlerWithSeed(t *testing.T, allowDevSeed bool) http.Handler {
+	t.Helper()
 	st := store.OpenForTest(t)
 	t.Cleanup(func() { _ = st.Close() })
-	s := New(st, true)
+	s := New(st, allowDevSeed)
 	s.Router.Handle("/mcp", mcp.NewWithMarket(st, s.Market))
-	return auth.Middleware("test-token", auth.SkipPublic)(s.Router)
+	return auth.Middleware("test-token", auth.SkipPublic, nil)(s.Router)
 }
 
 func doJSON(t *testing.T, h http.Handler, method, path, token string, body any) *httptest.ResponseRecorder {

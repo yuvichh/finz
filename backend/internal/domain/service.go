@@ -162,8 +162,20 @@ func (s *Service) ApplyTransaction(ctx context.Context, t models.Transaction, is
 		return t, fmt.Errorf("account: %w", err)
 	}
 	if isNew {
+		if t.ClientID != "" {
+			if existing, err := s.Store.GetTransactionByClientID(ctx, t.ClientID); err == nil {
+				return existing, nil
+			} else if !store.IsNotFound(err) {
+				return t, err
+			}
+		}
 		created, err := s.Store.CreateTransaction(ctx, t)
 		if err != nil {
+			if t.ClientID != "" {
+				if existing, lookupErr := s.Store.GetTransactionByClientID(ctx, t.ClientID); lookupErr == nil {
+					return existing, nil
+				}
+			}
 			return t, err
 		}
 		if err := s.Store.SetAccountBalance(ctx, acct.ID, acct.BalanceMinor+created.AmountMinor); err != nil {
@@ -363,6 +375,50 @@ func (s *Service) GetDeposit(ctx context.Context, id string) (models.Deposit, er
 	return EnrichDeposit(d, clock.Today()), nil
 }
 
+func (s *Service) CloseDeposit(ctx context.Context, id, closedOn string, closedValue *int64, creditAccountID string) (models.Deposit, error) {
+	d, err := s.GetDeposit(ctx, id)
+	if err != nil {
+		return d, err
+	}
+	if d.Status == "closed" {
+		return d, nil
+	}
+	if closedOn == "" {
+		closedOn = clock.FormatDate(clock.Today())
+	}
+	value := d.AccruedValueMinor
+	if closedValue != nil {
+		value = *closedValue
+	}
+	d.Status = "closed"
+	d.ClosedOn = closedOn
+	d.ClosedValueMinor = &value
+	if _, err := s.Store.UpdateDeposit(ctx, d); err != nil {
+		return d, err
+	}
+	if creditAccountID != "" && value != 0 {
+		if _, err := s.ApplyTransaction(ctx, models.Transaction{
+			AccountID:   creditAccountID,
+			AmountMinor: value,
+			Type:        models.TxnAdjustment,
+			Category:    "Deposit close",
+			Note:        d.Institution + " " + string(d.Type) + " closed",
+			OccurredOn:  closedOn,
+			ClientID:    "deposit-close-" + d.ID,
+		}, true, nil); err != nil {
+			return d, err
+		}
+	}
+	return s.GetDeposit(ctx, id)
+}
+
+func (s *Service) ContributeGoal(ctx context.Context, id string, amountMinor int64) (models.SavingsGoal, error) {
+	if amountMinor == 0 {
+		return models.SavingsGoal{}, fmt.Errorf("amount_minor must be non-zero")
+	}
+	return s.Store.ContributeSavingsGoal(ctx, id, amountMinor)
+}
+
 func holdingValue(h models.Holding, fxMicros int64) models.Holding {
 	price := h.AvgBuyPriceMinor
 	if h.LatestPriceMinor != nil {
@@ -454,9 +510,15 @@ func (s *Service) NetWorth(ctx context.Context) (models.NetWorth, error) {
 			nw.Breakdown.Brokerages = append(nw.Breakdown.Brokerages, a)
 		}
 	}
+	openDeposits := make([]models.Deposit, 0, len(deposits))
 	for _, d := range deposits {
+		if d.Status == "closed" {
+			continue
+		}
 		nw.DepositsMinor += d.AccruedValueMinor
+		openDeposits = append(openDeposits, d)
 	}
+	nw.Breakdown.Deposits = openDeposits
 	for _, h := range holdings {
 		if h.Market == "US" || strings.EqualFold(h.Currency, "USD") {
 			nw.USStocksINRMinor += h.MarketValueINRMinor

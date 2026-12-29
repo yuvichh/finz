@@ -78,6 +78,9 @@ type Deposit struct {
 	Currency                string
 	CreatedAt               time.Time
 	UpdatedAt               time.Time
+	Status                  string
+	ClosedOn                pgtype.Date
+	ClosedValueMinor        *int64
 }
 
 type FloorChange struct {
@@ -150,4 +153,5 @@ type Transaction struct {
 	OccurredOn  time.Time
 	CreatedAt   time.Time
 	UpdatedAt   time.Time
+	ClientID    *string
 }

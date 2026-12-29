@@ -1,5 +1,5 @@
 -- name: ListTransactions :many
-SELECT id, account_id, amount_minor, type, category, note, occurred_on, created_at, updated_at
+SELECT id, account_id, amount_minor, type, category, note, occurred_on, created_at, updated_at, client_id
 FROM transactions
 WHERE (sqlc.narg(month)::text IS NULL OR to_char(occurred_on, 'YYYY-MM') = sqlc.narg(month))
   AND (sqlc.narg(account_id)::text IS NULL OR account_id = sqlc.narg(account_id))
@@ -14,17 +14,22 @@ ORDER BY occurred_on DESC, created_at DESC
 LIMIT sqlc.narg(limit_count);
 
 -- name: GetTransaction :one
-SELECT id, account_id, amount_minor, type, category, note, occurred_on, created_at, updated_at
+SELECT id, account_id, amount_minor, type, category, note, occurred_on, created_at, updated_at, client_id
 FROM transactions
 WHERE id = $1;
 
+-- name: GetTransactionByClientID :one
+SELECT id, account_id, amount_minor, type, category, note, occurred_on, created_at, updated_at, client_id
+FROM transactions
+WHERE client_id = $1;
+
 -- name: CreateTransaction :one
 INSERT INTO transactions (
-  id, account_id, amount_minor, type, category, note, occurred_on, created_at, updated_at
+  id, account_id, amount_minor, type, category, note, occurred_on, created_at, updated_at, client_id
 ) VALUES (
-  $1, $2, $3, $4, $5, $6, $7, $8, $9
+  $1, $2, $3, $4, $5, $6, $7, $8, $9, $10
 )
-RETURNING id, account_id, amount_minor, type, category, note, occurred_on, created_at, updated_at;
+RETURNING id, account_id, amount_minor, type, category, note, occurred_on, created_at, updated_at, client_id;
 
 -- name: UpdateTransaction :one
 UPDATE transactions
@@ -36,7 +41,7 @@ SET account_id = $2,
     occurred_on = $7,
     updated_at = $8
 WHERE id = $1
-RETURNING id, account_id, amount_minor, type, category, note, occurred_on, created_at, updated_at;
+RETURNING id, account_id, amount_minor, type, category, note, occurred_on, created_at, updated_at, client_id;
 
 -- name: DeleteTransaction :exec
 DELETE FROM transactions WHERE id = $1;

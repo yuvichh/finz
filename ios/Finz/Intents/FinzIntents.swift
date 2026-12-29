@@ -76,8 +76,9 @@ enum IntentAPI {
     static func client() throws -> APIClient {
         let defaults = UserDefaults.standard
         let base = defaults.string(forKey: "finz.baseURL") ?? "http://127.0.0.1:8080"
-        let token = defaults.string(forKey: "finz.token") ?? ""
+        let token = KeychainStore.get(account: "apiToken") ?? ""
         guard let url = URL(string: base) else { throw APIError.invalidURL }
+        if token.isEmpty { throw APIError.unauthorized }
         return APIClient(baseURL: url, token: token)
     }
 }

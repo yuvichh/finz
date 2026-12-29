@@ -66,7 +66,7 @@ struct ListResponse<T: Decodable>: Decodable {
             return
         }
         let container = try decoder.container(keyedBy: CodingKeys.self)
-        items = (try? container.decodeIfPresent([T].self, forKey: .items)) ?? []
+        items = try container.decodeIfPresent([T].self, forKey: .items) ?? []
     }
 
     private enum CodingKeys: String, CodingKey { case items }
@@ -263,6 +263,7 @@ struct TransactionWrite: Codable {
     var category: String?
     var note: String?
     var occurredOn: String
+    var clientId: String?
 }
 
 struct FloorState: Codable, Equatable {
@@ -503,8 +504,12 @@ struct Deposit: Codable, Equatable, Identifiable, Hashable {
     var accruedValueMinor: Int64?
     var maturityValueMinor: Int64?
     var currency: String?
+    var status: String?
+    var closedOn: String?
+    var closedValueMinor: Int64?
 
     var depositType: DepositType { DepositType(rawValue: type ?? "") ?? .fd }
+    var isClosed: Bool { status == "closed" }
 
     init(
         id: String = UUID().uuidString,
@@ -518,7 +523,10 @@ struct Deposit: Codable, Equatable, Identifiable, Hashable {
         maturityDate: String? = nil,
         accruedValueMinor: Int64? = nil,
         maturityValueMinor: Int64? = nil,
-        currency: String? = "INR"
+        currency: String? = "INR",
+        status: String? = "open",
+        closedOn: String? = nil,
+        closedValueMinor: Int64? = nil
     ) {
         self.id = id
         self.institution = institution
@@ -532,6 +540,9 @@ struct Deposit: Codable, Equatable, Identifiable, Hashable {
         self.accruedValueMinor = accruedValueMinor
         self.maturityValueMinor = maturityValueMinor
         self.currency = currency
+        self.status = status
+        self.closedOn = closedOn
+        self.closedValueMinor = closedValueMinor
     }
 
     init(from decoder: Decoder) throws {
@@ -548,6 +559,9 @@ struct Deposit: Codable, Equatable, Identifiable, Hashable {
         accruedValueMinor = try? c.decodeIfPresent(Int64.self, forKey: .accruedValueMinor)
         maturityValueMinor = try? c.decodeIfPresent(Int64.self, forKey: .maturityValueMinor)
         currency = try? c.decodeIfPresent(String.self, forKey: .currency)
+        status = try? c.decodeIfPresent(String.self, forKey: .status)
+        closedOn = try? c.decodeIfPresent(String.self, forKey: .closedOn)
+        closedValueMinor = try? c.decodeIfPresent(Int64.self, forKey: .closedValueMinor)
     }
 }
 
@@ -655,7 +669,6 @@ struct NetWorth: Codable, Equatable {
     var liabilitiesMinor: Int64?
     var totalAssetsMinor: Int64?
     var netWorthMinor: Int64?
-    var breakdown: [String: Int64]?
 }
 
 struct AppSettingsPayload: Codable, Equatable {

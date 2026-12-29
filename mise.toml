@@ -41,3 +41,18 @@ run = "mkdir -p bin && go build -o bin/finz ./cmd/finz"
 [tasks.docker-up]
 description = "Start Postgres and the Finz API with Docker Compose"
 run = "docker compose up --build"
+
+[tasks.backup]
+description = "Dump PostgreSQL to finz.dump"
+dir = "backend"
+run = "go run ./cmd/finz backup finz.dump"
+
+[tasks.restore]
+description = "Restore PostgreSQL from finz.dump"
+dir = "backend"
+run = "go run ./cmd/finz restore finz.dump"
+
+[tasks.lint]
+description = "Run go vet and golangci-lint"
+dir = "backend"
+run = "go vet ./... && golangci-lint run ./..."

@@ -13,6 +13,8 @@ struct QuickAddSheet: View {
     @State private var note = ""
     @State private var occurredOn = Date()
     @State private var saving = false
+    @State private var clientId = UUID().uuidString
+    @State private var saveError: String?
 
     var body: some View {
         NavigationStack {
@@ -83,6 +85,12 @@ struct QuickAddSheet: View {
                     DatePicker("Date", selection: $occurredOn, displayedComponents: .date)
                         .environment(\.timeZone, IST.timeZone)
 
+                    if let saveError {
+                        Text(saveError)
+                            .font(.footnote)
+                            .foregroundStyle(FinzTheme.saffron)
+                    }
+
                     Button {
                         Task { await save() }
                     } label: {
@@ -102,10 +110,17 @@ struct QuickAddSheet: View {
                 ToolbarItem(placement: .cancellationAction) {
                     Button("Close") { dismiss() }
                 }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button(existing == nil ? "Save" : "Update") {
+                        Task { await save() }
+                    }
+                    .disabled(!canSave || saving)
+                }
             }
             .onAppear(perform: hydrate)
         }
         .presentationDetents([.large])
+        .modifier(QuickAddSheetSizing())
     }
 
     private var amountMinor: Int64 {
@@ -150,11 +165,16 @@ struct QuickAddSheet: View {
             type: type.rawValue,
             category: category,
             note: note.isEmpty ? nil : note,
-            occurredOn: IST.dateString(from: occurredOn)
+            occurredOn: IST.dateString(from: occurredOn),
+            clientId: existing == nil ? clientId : nil
         )
-        await store.saveTransaction(write, existingId: existing?.id)
+        let ok = await store.saveTransaction(write, existingId: existing?.id)
         saving = false
-        dismiss()
+        if ok {
+            dismiss()
+        } else {
+            saveError = store.lastError ?? "Could not save this spend."
+        }
     }
 }
 
@@ -165,6 +185,10 @@ struct TransactionDetailSheet: View {
     @State private var editing = false
     @State private var confirmDelete = false
 
+    private var current: Transaction {
+        store.transactions.first(where: { $0.id == transaction.id }) ?? transaction
+    }
+
     var body: some View {
         NavigationStack {
             List {
@@ -172,13 +196,13 @@ struct TransactionDetailSheet: View {
                     HStack {
                         Text("Amount")
                         Spacer()
-                        MoneyText(minor: transaction.signedAmount, signed: true)
+                        MoneyText(minor: current.signedAmount, signed: true)
                     }
-                    labeled("Type", transaction.txnType.label)
-                    labeled("Category", transaction.category ?? "—")
-                    labeled("Account", store.accountName(transaction.accountId))
-                    labeled("Date", IST.displayDate(transaction.occurredOn))
-                    labeled("Note", transaction.note?.isEmpty == false ? transaction.note! : "—")
+                    labeled("Type", current.txnType.label)
+                    labeled("Category", current.category ?? "—")
+                    labeled("Account", store.accountName(current.accountId))
+                    labeled("Date", IST.displayDate(current.occurredOn))
+                    labeled("Note", current.note?.isEmpty == false ? current.note! : "—")
                 }
                 Section {
                     Button("Edit") { editing = true }
@@ -193,13 +217,13 @@ struct TransactionDetailSheet: View {
                 }
             }
             .sheet(isPresented: $editing) {
-                QuickAddSheet(existing: transaction)
+                QuickAddSheet(existing: current)
                     .environmentObject(store)
             }
             .confirmationDialog("Delete this transaction?", isPresented: $confirmDelete, titleVisibility: .visible) {
                 Button("Delete", role: .destructive) {
                     Task {
-                        await store.deleteTransaction(transaction.id)
+                        await store.deleteTransaction(current.id)
                         dismiss()
                     }
                 }
@@ -212,6 +236,16 @@ struct TransactionDetailSheet: View {
             Text(title)
             Spacer()
             Text(value).foregroundStyle(.secondary)
+        }
+    }
+}
+
+private struct QuickAddSheetSizing: ViewModifier {
+    func body(content: Content) -> some View {
+        if #available(iOS 18.0, *) {
+            content.presentationSizing(.page)
+        } else {
+            content
         }
     }
 }

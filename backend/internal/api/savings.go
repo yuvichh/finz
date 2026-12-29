@@ -19,8 +19,19 @@ func (s *Server) goalRoutes(sec []map[string][]string) {
 			return wrapList(items), nil
 		})
 	huma.Register(s.API, huma.Operation{OperationID: "create-goal", Method: http.MethodPost, Path: "/v1/savings-goals", Summary: "Create savings goal", Tags: []string{"Savings"}, Security: sec},
-		func(ctx context.Context, in *struct{ Body models.SavingsGoal }) (*struct{ Body models.SavingsGoal }, error) {
-			g, err := s.Store.CreateSavingsGoal(ctx, in.Body)
+		func(ctx context.Context, in *struct {
+			Body struct {
+				Name                     string `json:"name"`
+				TargetAmountMinor        int64  `json:"target_amount_minor"`
+				CurrentSavedMinor        int64  `json:"current_saved_minor,omitempty"`
+				TargetDate               string `json:"target_date,omitempty"`
+				MonthlyContributionMinor int64  `json:"monthly_contribution_minor,omitempty"`
+			}
+		}) (*struct{ Body models.SavingsGoal }, error) {
+			g, err := s.Store.CreateSavingsGoal(ctx, models.SavingsGoal{
+				Name: in.Body.Name, TargetAmountMinor: in.Body.TargetAmountMinor, CurrentSavedMinor: in.Body.CurrentSavedMinor,
+				TargetDate: in.Body.TargetDate, MonthlyContributionMinor: in.Body.MonthlyContributionMinor,
+			})
 			if err != nil {
 				return nil, notFound(err)
 			}
@@ -59,6 +70,19 @@ func (s *Server) goalRoutes(sec []map[string][]string) {
 			g, err = s.Store.UpdateSavingsGoal(ctx, g)
 			if err != nil {
 				return nil, notFound(err)
+			}
+			return &struct{ Body models.SavingsGoal }{Body: g}, nil
+		})
+	huma.Register(s.API, huma.Operation{OperationID: "contribute-goal", Method: http.MethodPost, Path: "/v1/savings-goals/{id}/contribute", Summary: "Add a contribution to a savings goal", Tags: []string{"Savings"}, Security: sec},
+		func(ctx context.Context, in *struct {
+			ID   string `path:"id"`
+			Body struct {
+				AmountMinor int64 `json:"amount_minor"`
+			}
+		}) (*struct{ Body models.SavingsGoal }, error) {
+			g, err := s.Service.ContributeGoal(ctx, in.ID, in.Body.AmountMinor)
+			if err != nil {
+				return nil, huma.Error400BadRequest(err.Error())
 			}
 			return &struct{ Body models.SavingsGoal }{Body: g}, nil
 		})

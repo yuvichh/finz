@@ -12,6 +12,36 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+const contributeSavingsGoal = `-- name: ContributeSavingsGoal :one
+UPDATE savings_goals
+SET current_saved_minor = current_saved_minor + $2,
+    updated_at = $3
+WHERE id = $1
+RETURNING id, name, target_amount_minor, current_saved_minor, target_date, monthly_contribution_minor, created_at, updated_at
+`
+
+type ContributeSavingsGoalParams struct {
+	ID                string
+	CurrentSavedMinor int64
+	UpdatedAt         time.Time
+}
+
+func (q *Queries) ContributeSavingsGoal(ctx context.Context, arg ContributeSavingsGoalParams) (SavingsGoal, error) {
+	row := q.db.QueryRow(ctx, contributeSavingsGoal, arg.ID, arg.CurrentSavedMinor, arg.UpdatedAt)
+	var i SavingsGoal
+	err := row.Scan(
+		&i.ID,
+		&i.Name,
+		&i.TargetAmountMinor,
+		&i.CurrentSavedMinor,
+		&i.TargetDate,
+		&i.MonthlyContributionMinor,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+	)
+	return i, err
+}
+
 const createSavingsGoal = `-- name: CreateSavingsGoal :one
 INSERT INTO savings_goals (
   id, name, target_amount_minor, current_saved_minor, target_date, monthly_contribution_minor, created_at, updated_at

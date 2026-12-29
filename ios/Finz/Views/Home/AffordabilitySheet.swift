@@ -22,6 +22,9 @@ struct AffordabilitySheet: View {
                 .buttonStyle(.borderedProminent)
                 .disabled((MoneyFormat.parseMajorToMinor(digits) ?? 0) <= 0 || loading)
 
+                if result == nil, let error = store.lastError {
+                    Text(error).font(.footnote).foregroundStyle(.secondary)
+                }
                 if let result {
                     FinzCard {
                         VStack(alignment: .leading, spacing: 8) {

@@ -27,5 +27,12 @@ SET name = $2,
 WHERE id = $1
 RETURNING id, name, target_amount_minor, current_saved_minor, target_date, monthly_contribution_minor, created_at, updated_at;
 
+-- name: ContributeSavingsGoal :one
+UPDATE savings_goals
+SET current_saved_minor = current_saved_minor + $2,
+    updated_at = $3
+WHERE id = $1
+RETURNING id, name, target_amount_minor, current_saved_minor, target_date, monthly_contribution_minor, created_at, updated_at;
+
 -- name: DeleteSavingsGoal :exec
 DELETE FROM savings_goals WHERE id = $1;

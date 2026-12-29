@@ -71,6 +71,11 @@ func EnrichDeposit(d models.Deposit, asOf time.Time) models.Deposit {
 	}
 	asOf = asOf.In(clock.Location())
 	eval := asOf
+	if d.Status == "closed" {
+		if closed, err := clock.ParseDate(d.ClosedOn); err == nil {
+			eval = closed
+		}
+	}
 	if eval.After(maturity) {
 		eval = maturity
 	}

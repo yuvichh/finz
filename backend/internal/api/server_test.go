@@ -31,4 +31,8 @@ func TestHealthz(t *testing.T) {
 	if rec.Code != 200 {
 		t.Fatalf("healthz %d %s", rec.Code, rec.Body.String())
 	}
+	ready := doJSON(t, h, http.MethodGet, "/readyz", "", nil)
+	if ready.Code != 200 {
+		t.Fatalf("readyz %d %s", ready.Code, ready.Body.String())
+	}
 }

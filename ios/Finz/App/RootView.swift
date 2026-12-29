@@ -93,7 +93,11 @@ struct RootView: View {
                         .foregroundStyle(.secondary)
                     MoneyText(minor: store.dashboard?.safeToSpendMinor ?? 0, font: .title3)
                     if store.usingMock {
-                        Text("Mock preview")
+                        Text("Demo data")
+                            .font(.caption2)
+                            .foregroundStyle(FinzTheme.saffron)
+                    } else if store.showingCachedData {
+                        Text("Last synced data")
                             .font(.caption2)
                             .foregroundStyle(FinzTheme.saffron)
                     }

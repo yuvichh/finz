@@ -8,15 +8,17 @@ package db
 import (
 	"context"
 	"time"
+
+	"github.com/jackc/pgx/v5/pgtype"
 )
 
 const createDeposit = `-- name: CreateDeposit :one
 INSERT INTO deposits (
-  id, institution, type, principal_minor, monthly_installment_minor, annual_rate_bps, compounding_per_year, start_date, maturity_date, currency, created_at, updated_at
+  id, institution, type, principal_minor, monthly_installment_minor, annual_rate_bps, compounding_per_year, start_date, maturity_date, currency, status, closed_on, closed_value_minor, created_at, updated_at
 ) VALUES (
-  $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12
+  $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15
 )
-RETURNING id, institution, type, principal_minor, monthly_installment_minor, annual_rate_bps, compounding_per_year, start_date, maturity_date, currency, created_at, updated_at
+RETURNING id, institution, type, principal_minor, monthly_installment_minor, annual_rate_bps, compounding_per_year, start_date, maturity_date, currency, status, closed_on, closed_value_minor, created_at, updated_at
 `
 
 type CreateDepositParams struct {
@@ -30,11 +32,32 @@ type CreateDepositParams struct {
 	StartDate               time.Time
 	MaturityDate            time.Time
 	Currency                string
+	Status                  string
+	ClosedOn                pgtype.Date
+	ClosedValueMinor        *int64
 	CreatedAt               time.Time
 	UpdatedAt               time.Time
 }
 
-func (q *Queries) CreateDeposit(ctx context.Context, arg CreateDepositParams) (Deposit, error) {
+type CreateDepositRow struct {
+	ID                      string
+	Institution             string
+	Type                    string
+	PrincipalMinor          int64
+	MonthlyInstallmentMinor int64
+	AnnualRateBps           int32
+	CompoundingPerYear      int32
+	StartDate               time.Time
+	MaturityDate            time.Time
+	Currency                string
+	Status                  string
+	ClosedOn                pgtype.Date
+	ClosedValueMinor        *int64
+	CreatedAt               time.Time
+	UpdatedAt               time.Time
+}
+
+func (q *Queries) CreateDeposit(ctx context.Context, arg CreateDepositParams) (CreateDepositRow, error) {
 	row := q.db.QueryRow(ctx, createDeposit,
 		arg.ID,
 		arg.Institution,
@@ -46,10 +69,13 @@ func (q *Queries) CreateDeposit(ctx context.Context, arg CreateDepositParams) (D
 		arg.StartDate,
 		arg.MaturityDate,
 		arg.Currency,
+		arg.Status,
+		arg.ClosedOn,
+		arg.ClosedValueMinor,
 		arg.CreatedAt,
 		arg.UpdatedAt,
 	)
-	var i Deposit
+	var i CreateDepositRow
 	err := row.Scan(
 		&i.ID,
 		&i.Institution,
@@ -61,6 +87,9 @@ func (q *Queries) CreateDeposit(ctx context.Context, arg CreateDepositParams) (D
 		&i.StartDate,
 		&i.MaturityDate,
 		&i.Currency,
+		&i.Status,
+		&i.ClosedOn,
+		&i.ClosedValueMinor,
 		&i.CreatedAt,
 		&i.UpdatedAt,
 	)
@@ -77,14 +106,32 @@ func (q *Queries) DeleteDeposit(ctx context.Context, id string) error {
 }
 
 const getDeposit = `-- name: GetDeposit :one
-SELECT id, institution, type, principal_minor, monthly_installment_minor, annual_rate_bps, compounding_per_year, start_date, maturity_date, currency, created_at, updated_at
+SELECT id, institution, type, principal_minor, monthly_installment_minor, annual_rate_bps, compounding_per_year, start_date, maturity_date, currency, status, closed_on, closed_value_minor, created_at, updated_at
 FROM deposits
 WHERE id = $1
 `
 
-func (q *Queries) GetDeposit(ctx context.Context, id string) (Deposit, error) {
+type GetDepositRow struct {
+	ID                      string
+	Institution             string
+	Type                    string
+	PrincipalMinor          int64
+	MonthlyInstallmentMinor int64
+	AnnualRateBps           int32
+	CompoundingPerYear      int32
+	StartDate               time.Time
+	MaturityDate            time.Time
+	Currency                string
+	Status                  string
+	ClosedOn                pgtype.Date
+	ClosedValueMinor        *int64
+	CreatedAt               time.Time
+	UpdatedAt               time.Time
+}
+
+func (q *Queries) GetDeposit(ctx context.Context, id string) (GetDepositRow, error) {
 	row := q.db.QueryRow(ctx, getDeposit, id)
-	var i Deposit
+	var i GetDepositRow
 	err := row.Scan(
 		&i.ID,
 		&i.Institution,
@@ -96,6 +143,9 @@ func (q *Queries) GetDeposit(ctx context.Context, id string) (Deposit, error) {
 		&i.StartDate,
 		&i.MaturityDate,
 		&i.Currency,
+		&i.Status,
+		&i.ClosedOn,
+		&i.ClosedValueMinor,
 		&i.CreatedAt,
 		&i.UpdatedAt,
 	)
@@ -103,20 +153,38 @@ func (q *Queries) GetDeposit(ctx context.Context, id string) (Deposit, error) {
 }
 
 const listDeposits = `-- name: ListDeposits :many
-SELECT id, institution, type, principal_minor, monthly_installment_minor, annual_rate_bps, compounding_per_year, start_date, maturity_date, currency, created_at, updated_at
+SELECT id, institution, type, principal_minor, monthly_installment_minor, annual_rate_bps, compounding_per_year, start_date, maturity_date, currency, status, closed_on, closed_value_minor, created_at, updated_at
 FROM deposits
-ORDER BY maturity_date
+ORDER BY status, maturity_date
 `
 
-func (q *Queries) ListDeposits(ctx context.Context) ([]Deposit, error) {
+type ListDepositsRow struct {
+	ID                      string
+	Institution             string
+	Type                    string
+	PrincipalMinor          int64
+	MonthlyInstallmentMinor int64
+	AnnualRateBps           int32
+	CompoundingPerYear      int32
+	StartDate               time.Time
+	MaturityDate            time.Time
+	Currency                string
+	Status                  string
+	ClosedOn                pgtype.Date
+	ClosedValueMinor        *int64
+	CreatedAt               time.Time
+	UpdatedAt               time.Time
+}
+
+func (q *Queries) ListDeposits(ctx context.Context) ([]ListDepositsRow, error) {
 	rows, err := q.db.Query(ctx, listDeposits)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	items := []Deposit{}
+	items := []ListDepositsRow{}
 	for rows.Next() {
-		var i Deposit
+		var i ListDepositsRow
 		if err := rows.Scan(
 			&i.ID,
 			&i.Institution,
@@ -128,6 +196,9 @@ func (q *Queries) ListDeposits(ctx context.Context) ([]Deposit, error) {
 			&i.StartDate,
 			&i.MaturityDate,
 			&i.Currency,
+			&i.Status,
+			&i.ClosedOn,
+			&i.ClosedValueMinor,
 			&i.CreatedAt,
 			&i.UpdatedAt,
 		); err != nil {
@@ -152,9 +223,12 @@ SET institution = $2,
     start_date = $8,
     maturity_date = $9,
     currency = $10,
-    updated_at = $11
+    status = $11,
+    closed_on = $12,
+    closed_value_minor = $13,
+    updated_at = $14
 WHERE id = $1
-RETURNING id, institution, type, principal_minor, monthly_installment_minor, annual_rate_bps, compounding_per_year, start_date, maturity_date, currency, created_at, updated_at
+RETURNING id, institution, type, principal_minor, monthly_installment_minor, annual_rate_bps, compounding_per_year, start_date, maturity_date, currency, status, closed_on, closed_value_minor, created_at, updated_at
 `
 
 type UpdateDepositParams struct {
@@ -168,10 +242,31 @@ type UpdateDepositParams struct {
 	StartDate               time.Time
 	MaturityDate            time.Time
 	Currency                string
+	Status                  string
+	ClosedOn                pgtype.Date
+	ClosedValueMinor        *int64
 	UpdatedAt               time.Time
 }
 
-func (q *Queries) UpdateDeposit(ctx context.Context, arg UpdateDepositParams) (Deposit, error) {
+type UpdateDepositRow struct {
+	ID                      string
+	Institution             string
+	Type                    string
+	PrincipalMinor          int64
+	MonthlyInstallmentMinor int64
+	AnnualRateBps           int32
+	CompoundingPerYear      int32
+	StartDate               time.Time
+	MaturityDate            time.Time
+	Currency                string
+	Status                  string
+	ClosedOn                pgtype.Date
+	ClosedValueMinor        *int64
+	CreatedAt               time.Time
+	UpdatedAt               time.Time
+}
+
+func (q *Queries) UpdateDeposit(ctx context.Context, arg UpdateDepositParams) (UpdateDepositRow, error) {
 	row := q.db.QueryRow(ctx, updateDeposit,
 		arg.ID,
 		arg.Institution,
@@ -183,9 +278,12 @@ func (q *Queries) UpdateDeposit(ctx context.Context, arg UpdateDepositParams) (D
 		arg.StartDate,
 		arg.MaturityDate,
 		arg.Currency,
+		arg.Status,
+		arg.ClosedOn,
+		arg.ClosedValueMinor,
 		arg.UpdatedAt,
 	)
-	var i Deposit
+	var i UpdateDepositRow
 	err := row.Scan(
 		&i.ID,
 		&i.Institution,
@@ -197,6 +295,9 @@ func (q *Queries) UpdateDeposit(ctx context.Context, arg UpdateDepositParams) (D
 		&i.StartDate,
 		&i.MaturityDate,
 		&i.Currency,
+		&i.Status,
+		&i.ClosedOn,
+		&i.ClosedValueMinor,
 		&i.CreatedAt,
 		&i.UpdatedAt,
 	)
