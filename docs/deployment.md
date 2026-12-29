@@ -42,7 +42,11 @@ curl -s https://<your-host>/mcp \
 
 ## Backup and restore
 
-Install PostgreSQL client tools (`pg_dump`, `pg_restore`) on the machine that can reach the database.
+The database server is PostgreSQL 16. Install client tools (`pg_dump`, `pg_restore`, and `psql`) on the machine that can reach the database.
+
+Use client tools whose major version is 16, or newer than the server. A newer `pg_dump` can dump PostgreSQL 16. Distro packages can be newer than the server: Ubuntu 26.04's `postgresql-client` is 18, and a raw `pg_restore` from that package into PostgreSQL 16 fails with `unrecognized configuration parameter "transaction_timeout"`. `finz restore` avoids that by converting the dump to SQL, skipping `SET` commands for settings the target server does not have, and applying the rest with `psql`. Prefer the tools in the Finz image (`postgresql16-client`), which match the documented server.
+
+`pg_dump` older than the server is not supported.
 
 ```bash
 # From a checkout, or inside the running container if those tools are present
@@ -50,12 +54,13 @@ finz backup finz.dump
 finz restore finz.dump
 ```
 
-Equivalent commands:
+Dump command:
 
 ```bash
 pg_dump --format=custom --no-owner --no-acl --file finz.dump "$DATABASE_URL"
-pg_restore --clean --if-exists --no-owner --no-acl --dbname "$DATABASE_URL" finz.dump
 ```
+
+Restore with `finz restore`, not a bare `pg_restore` into PostgreSQL 16 when the client is newer than 16.
 
 Store dumps encrypted and off the app host. After restore, start the API with the same `FINZ_SECRET_KEY` that was used when broker credentials were saved.
 
@@ -73,7 +78,7 @@ docker run --rm -p 8080:8080 \
   finz-api
 ```
 
-The image applies goose migrations on startup. The filesystem can be ephemeral. The process listens on `PORT` when the host sets it, otherwise `:8080`. The image includes `pg_dump` and `pg_restore` so backup and restore can run from the container.
+The image applies goose migrations on startup. The filesystem can be ephemeral. The process listens on `PORT` when the host sets it, otherwise `:8080`. The image includes `pg_dump`, `pg_restore`, and `psql` so backup and restore can run from the container.
 
 ## What you still provide
 

@@ -48,6 +48,8 @@ jobs:
         run: go test ./...
       - name: Docker build
         run: docker build -t finz-api ./backend
+      - name: Production container
+        run: bash .github/check-production-container.sh
 
   ios:
     runs-on: macos-15

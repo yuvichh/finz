@@ -3,7 +3,6 @@ package backup
 import (
 	"context"
 	"fmt"
-	"os"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -16,9 +15,6 @@ import (
 )
 
 func TestDumpAndRestoreRoundTrip(t *testing.T) {
-	if _, err := os.Stat("/opt/homebrew/opt/postgresql@16/bin/pg_dump"); err == nil {
-		t.Setenv("PATH", "/opt/homebrew/opt/postgresql@16/bin:"+os.Getenv("PATH"))
-	}
 	ctx := context.Background()
 	base := store.TestDatabaseURL()
 	admin, err := pgx.Connect(ctx, base)
@@ -97,6 +93,29 @@ func TestDumpAndRestoreRoundTrip(t *testing.T) {
 	}
 	if string(secret) != "fake-broker-key" {
 		t.Fatalf("secret mismatch")
+	}
+}
+
+func TestDropUnknownRestoreSets(t *testing.T) {
+	in := strings.Join([]string{
+		"SET statement_timeout = 0;",
+		"SET transaction_timeout = 0;",
+		"SET client_encoding = 'UTF8';",
+		"SET ROLE finz;",
+		"CREATE TABLE sample (id integer);",
+	}, "\n")
+	known := map[string]struct{}{
+		"statement_timeout": {},
+		"client_encoding":   {},
+	}
+	got := dropUnknownSets(in, known)
+	if strings.Contains(got, "transaction_timeout") {
+		t.Fatalf("unknown server setting was kept:\n%s", got)
+	}
+	for _, want := range []string{"statement_timeout", "client_encoding", "SET ROLE finz", "CREATE TABLE sample"} {
+		if !strings.Contains(got, want) {
+			t.Fatalf("missing %q in:\n%s", want, got)
+		}
 	}
 }
 
