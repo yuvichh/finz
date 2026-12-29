@@ -2,58 +2,133 @@ import SwiftUI
 
 struct TransactionRow: View {
     @EnvironmentObject private var store: FinzStore
+    @Environment(\.dynamicTypeSize) private var typeSize
+    @Environment(\.horizontalSizeClass) private var sizeClass
     let transaction: Transaction
+    var showsDate: Bool = false
 
     var body: some View {
-        HStack(spacing: 12) {
-            ZStack {
-                Circle()
-                    .fill(iconColor.opacity(0.15))
-                    .frame(width: 40, height: 40)
-                Image(systemName: icon)
-                    .foregroundStyle(iconColor)
+        Group {
+            if typeSize.isAccessibilitySize {
+                VStack(alignment: .leading, spacing: FinzTheme.spaceS) {
+                    HStack(alignment: .top, spacing: FinzTheme.spaceM) {
+                        icon
+                        titles
+                    }
+                    amount
+                        .frame(maxWidth: .infinity, alignment: .trailing)
+                }
+            } else {
+                HStack(spacing: FinzTheme.spaceM) {
+                    icon
+                    titles
+                    Spacer(minLength: FinzTheme.spaceS)
+                    amount
+                }
             }
-            VStack(alignment: .leading, spacing: 2) {
-                Text(transaction.category ?? transaction.txnType.label)
-                    .font(.body.weight(.medium))
-                Text(subtitle)
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-                    .lineLimit(1)
-            }
-            Spacer()
-            MoneyText(
-                minor: transaction.signedAmount,
-                signed: true,
-                font: .body,
-                weight: .semibold
-            )
-            .foregroundStyle(transaction.signedAmount < 0 ? Color.primary : FinzTheme.positive)
         }
-        .padding(.vertical, 4)
+        .padding(.vertical, 6)
+        .frame(minHeight: FinzTheme.minTarget)
         .contentShape(Rectangle())
+        .accessibilityElement(children: .combine)
+        .accessibilityLabel("\(title), \(MoneyFormat.string(minor: transaction.signedAmount, signed: true)), \(subtitle)")
+    }
+
+    private var icon: some View {
+        ZStack {
+            RoundedRectangle(cornerRadius: FinzTheme.radiusS, style: .continuous)
+                .fill(iconColor.opacity(0.14))
+                .frame(width: 40, height: 40)
+            Image(systemName: CategoryIcon.symbol(for: transaction.category))
+                .font(.body.weight(.semibold))
+                .foregroundStyle(iconColor)
+        }
+        .accessibilityHidden(true)
+    }
+
+    private var titles: some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text(title)
+                .font(.body.weight(.medium))
+                .foregroundStyle(FinzTheme.primaryText)
+                .lineLimit(typeSize.isAccessibilitySize ? 4 : (sizeClass == .regular ? 2 : 1))
+                .truncationMode(.tail)
+                .fixedSize(horizontal: false, vertical: true)
+            Text(subtitle)
+                .font(.caption)
+                .foregroundStyle(FinzTheme.secondaryText)
+                .lineLimit(typeSize.isAccessibilitySize ? 3 : 2)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    private var amount: some View {
+        MoneyText(
+            minor: transaction.signedAmount,
+            signed: true,
+            font: .body,
+            weight: .semibold,
+            color: amountColor
+        )
+    }
+
+    private var title: String {
+        if let note = transaction.note, !note.isEmpty, transaction.txnType == .expense || transaction.txnType == .income {
+            return note
+        }
+        if transaction.txnType == .adjustment {
+            return transaction.note?.isEmpty == false ? transaction.note! : "Balance correction"
+        }
+        if transaction.txnType == .transfer {
+            return transaction.category ?? "Transfer"
+        }
+        return transaction.category ?? transaction.txnType.label
     }
 
     private var subtitle: String {
         let account = store.accountName(transaction.accountId)
-        let date = IST.displayDate(transaction.occurredOn)
-        if let note = transaction.note, !note.isEmpty {
-            return "\(note) · \(account) · \(date)"
+        let kind = transaction.txnType.label
+        if transaction.txnType == .adjustment {
+            if showsDate {
+                return "Correction · \(account) · \(shortDate(transaction.occurredOn))"
+            }
+            return "Correction · \(account)"
         }
-        return "\(account) · \(date)"
+        if transaction.txnType == .transfer {
+            if showsDate {
+                return "Transfer · \(account) · \(shortDate(transaction.occurredOn))"
+            }
+            return "Transfer · \(account)"
+        }
+        if showsDate {
+            return "\(account) · \(shortDate(transaction.occurredOn))"
+        }
+        return "\(transaction.category ?? kind) · \(account)"
     }
 
-    private var icon: String {
-        switch transaction.txnType {
-        case .income: return "arrow.down.left"
-        case .transfer: return "arrow.left.arrow.right"
-        case .adjustment: return "slider.horizontal.3"
-        case .expense: return "arrow.up.right"
-        }
+    private func shortDate(_ value: String?) -> String {
+        guard let date = IST.parseDate(value) else { return value ?? "—" }
+        let f = DateFormatter()
+        f.timeZone = IST.timeZone
+        f.dateFormat = "d MMM"
+        return f.string(from: date)
     }
 
     private var iconColor: Color {
-        transaction.txnType == .income ? FinzTheme.positive : FinzTheme.gold
+        switch transaction.txnType {
+        case .income: return FinzTheme.positive
+        case .expense: return FinzTheme.negative
+        case .transfer, .adjustment: return FinzTheme.accent
+        }
+    }
+
+    private var amountColor: Color {
+        switch transaction.txnType {
+        case .income: return FinzTheme.positive
+        case .expense: return FinzTheme.primaryText
+        case .transfer, .adjustment: return FinzTheme.secondaryText
+        }
     }
 }
 
@@ -63,22 +138,25 @@ struct AmountKeypad: View {
     private let keys = ["1", "2", "3", "4", "5", "6", "7", "8", "9", ".", "0", "⌫"]
 
     var body: some View {
-        LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 10), count: 3), spacing: 10) {
+        LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8), count: 3), spacing: 8) {
             ForEach(keys, id: \.self) { key in
                 Button {
                     tap(key)
                 } label: {
                     Text(key)
                         .font(.title2.weight(.semibold))
-                        .frame(maxWidth: .infinity, minHeight: 52)
-                        .background(Color.primary.opacity(0.06), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                        .foregroundStyle(FinzTheme.primaryText)
+                        .frame(maxWidth: .infinity, minHeight: 44)
+                        .background(FinzTheme.surfaceRaised, in: RoundedRectangle(cornerRadius: FinzTheme.radiusS, style: .continuous))
                 }
                 .buttonStyle(.plain)
+                .accessibilityLabel(key == "⌫" ? "Delete" : key)
             }
         }
     }
 
     private func tap(_ key: String) {
+        UIImpactFeedbackGenerator(style: .light).impactOccurred()
         if key == "⌫" {
             if !digits.isEmpty { digits.removeLast() }
             return

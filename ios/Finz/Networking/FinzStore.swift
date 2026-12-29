@@ -150,7 +150,7 @@ final class FinzStore: ObservableObject {
 
         do {
             try await client.health()
-            try await client.dashboardAuthorized()
+            _ = try await client.dashboardAuthorized()
             await flushPendingSpends()
             async let dash = client.dashboard()
             async let acc = client.accounts()
@@ -805,7 +805,7 @@ final class FinzStore: ObservableObject {
 
     func closeDeposit(_ id: String, creditAccountId: String?) async {
         if usingMock {
-            mock.snapshot.deposits.removeAll { $0.id == id }
+            mock.closeDeposit(id, creditAccountId: creditAccountId)
             applyMock()
             return
         }
@@ -895,7 +895,11 @@ final class FinzStore: ObservableObject {
         remoteSettings = mock.snapshot.settings
         dashboard = mock.dashboard()
         netWorth = mock.netWorth()
-        portfolio = nil
+        let pnlInr = holdings.reduce(Int64(0)) { $0 + ($1.pnlInrMinor ?? $1.pnlMinor ?? 0) }
+        let rate = fx?.rateMicros ?? 83_500_000
+        let pnlUsd = rate == 0 ? 0 : (pnlInr * 1_000_000) / rate
+        let stocks = (netWorth?.indianStocksMinor ?? 0) + (netWorth?.usStocksInrMinor ?? 0)
+        portfolio = PortfolioBreakdown(totalInrMinor: stocks, totalUsdMinor: rate == 0 ? 0 : (stocks * 1_000_000) / rate, pnlInrMinor: pnlInr, pnlUsdMinor: pnlUsd, byBroker: nil)
         brokerStatus = nil
     }
 }

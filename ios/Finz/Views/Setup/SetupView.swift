@@ -2,50 +2,69 @@ import SwiftUI
 
 struct SetupView: View {
     @EnvironmentObject private var store: FinzStore
-    @Environment(\.colorScheme) private var scheme
     @State private var testing = false
     @State private var result = ""
 
     var body: some View {
         NavigationStack {
-            Form {
-                Section {
-                    Text("Connect Finz to your own server. Balances stay on that server. This app never links a bank account.")
-                        .font(.footnote)
-                        .foregroundStyle(.secondary)
-                }
-                Section("Server") {
-                    TextField("https://finz.example.com", text: $store.baseURLString)
-                        .textInputAutocapitalization(.never)
-                        .autocorrectionDisabled()
-                        .keyboardType(.URL)
-                    SecureField("API token", text: $store.apiToken)
-                }
-                Section {
-                    Button(testing ? "Testing…" : "Test connection") {
-                        Task { await test() }
+            ScrollView {
+                VStack(alignment: .leading, spacing: FinzTheme.spaceL) {
+                    FinzCard(padding: FinzTheme.spaceXL) {
+                        VStack(alignment: .leading, spacing: FinzTheme.spaceM) {
+                            Text("Connect your server")
+                                .font(.title2.weight(.semibold))
+                                .foregroundStyle(FinzTheme.primaryText)
+                            Text("Balances stay on the server you run. Finz never links a bank account.")
+                                .font(.subheadline)
+                                .foregroundStyle(FinzTheme.secondaryText)
+                                .fixedSize(horizontal: false, vertical: true)
+                        }
                     }
-                    .disabled(testing)
-                    Button("Save and continue") {
-                        Task { await save() }
+
+                    FinzCard {
+                        VStack(alignment: .leading, spacing: FinzTheme.spaceM) {
+                            SectionLabel(title: "Server")
+                            TextField("https://finz.example.com", text: $store.baseURLString)
+                                .textInputAutocapitalization(.never)
+                                .autocorrectionDisabled()
+                                .keyboardType(.URL)
+                                .textFieldStyle(.roundedBorder)
+                            SecureField("API token", text: $store.apiToken)
+                                .textFieldStyle(.roundedBorder)
+                            Button(testing ? "Testing…" : "Test connection") {
+                                Task { await test() }
+                            }
+                            .disabled(testing)
+                            .frame(minHeight: FinzTheme.minTarget, alignment: .leading)
+                            Button("Save and continue") {
+                                Task { await save() }
+                            }
+                            .buttonStyle(.borderedProminent)
+                            .disabled(store.apiToken.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                            .frame(minHeight: FinzTheme.minTarget)
+                            if !result.isEmpty {
+                                StatusBanner(text: result, tone: result.lowercased().contains("fail") || result.lowercased().contains("error") ? .warning : .success)
+                            }
+                        }
                     }
-                    .disabled(store.apiToken.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
-                    if !result.isEmpty {
-                        Text(result).font(.footnote)
+
+                    FinzCard {
+                        VStack(alignment: .leading, spacing: FinzTheme.spaceM) {
+                            SectionLabel(title: "Demo")
+                            Button("Use demo data on this device") {
+                                store.enableDemo()
+                            }
+                            .frame(minHeight: FinzTheme.minTarget, alignment: .leading)
+                            Text("Demo data is sample figures only. It is never mixed with a live server.")
+                                .font(.footnote)
+                                .foregroundStyle(FinzTheme.secondaryText)
+                        }
                     }
                 }
-                Section("Demo") {
-                    Button("Use demo data on this device") {
-                        store.enableDemo()
-                    }
-                    Text("Demo data is sample figures only. It is never mixed with a live server.")
-                        .font(.footnote)
-                        .foregroundStyle(.secondary)
-                }
+                .padding(FinzTheme.spaceL)
             }
+            .finzScreen()
             .navigationTitle("Set up Finz")
-            .scrollContentBackground(.hidden)
-            .background(FinzTheme.background(scheme).ignoresSafeArea())
         }
     }
 

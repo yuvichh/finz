@@ -25,12 +25,15 @@ enum AppSection: String, CaseIterable, Identifiable, Hashable {
         case .settings: return "gearshape.fill"
         }
     }
+
+    var showsQuickAdd: Bool {
+        self == .home || self == .spends
+    }
 }
 
 struct RootView: View {
     @EnvironmentObject private var store: FinzStore
     @Environment(\.horizontalSizeClass) private var sizeClass
-    @Environment(\.colorScheme) private var scheme
     @State private var section: AppSection? = .home
     @State private var showQuickAdd = false
     @State private var editing: Transaction?
@@ -47,7 +50,7 @@ struct RootView: View {
                 phoneLayout
             }
         }
-        .background(FinzTheme.background(scheme).ignoresSafeArea())
+        .background(FinzTheme.canvas.ignoresSafeArea())
         .sheet(isPresented: $showQuickAdd) {
             QuickAddSheet(existing: nil)
                 .environmentObject(store)
@@ -64,18 +67,48 @@ struct RootView: View {
                 NavigationStack {
                     sectionView(item)
                         .navigationTitle(item.title)
-                        .toolbar { toolbarItems }
+                        .toolbar { toolbarItems(for: item) }
                 }
-                .tabItem { Label(item.title, systemImage: item.icon) }
+                .toolbar(.hidden, for: .tabBar)
                 .tag(item)
             }
         }
-        .overlay(alignment: .bottomTrailing) {
-            if (section ?? .home) != .settings {
-                quickAddButton
-                    .padding(.trailing, 20)
-                    .padding(.bottom, 64)
+        .safeAreaInset(edge: .bottom, spacing: 0) {
+            phoneTabBar
+        }
+    }
+
+    private var phoneTabBar: some View {
+        HStack(spacing: 0) {
+            ForEach(AppSection.allCases) { item in
+                Button {
+                    section = item
+                } label: {
+                    VStack(spacing: 4) {
+                        Image(systemName: item.icon)
+                            .font(.body.weight(.semibold))
+                        Text(item.title)
+                            .font(.caption2.weight(.medium))
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.8)
+                    }
+                    .foregroundStyle((section ?? .home) == item ? FinzTheme.accent : FinzTheme.secondaryText)
+                    .frame(maxWidth: .infinity, minHeight: FinzTheme.minTarget)
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(item.title)
+                .accessibilityAddTraits((section ?? .home) == item ? .isSelected : [])
             }
+        }
+        .padding(.horizontal, FinzTheme.spaceS)
+        .padding(.top, FinzTheme.spaceS)
+        .padding(.bottom, FinzTheme.spaceXS)
+        .background(FinzTheme.surface)
+        .overlay(alignment: .top) {
+            Rectangle()
+                .fill(FinzTheme.hairline)
+                .frame(height: 1)
         }
     }
 
@@ -87,19 +120,19 @@ struct RootView: View {
             }
             .navigationTitle("Finz")
             .safeAreaInset(edge: .bottom) {
-                VStack(alignment: .leading, spacing: 8) {
+                VStack(alignment: .leading, spacing: FinzTheme.spaceXS) {
                     Text("Safe to spend")
                         .font(.caption)
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(FinzTheme.secondaryText)
                     MoneyText(minor: store.dashboard?.safeToSpendMinor ?? 0, font: .title3)
                     if store.usingMock {
                         Text("Demo data")
-                            .font(.caption2)
-                            .foregroundStyle(FinzTheme.saffron)
+                            .font(.caption)
+                            .foregroundStyle(FinzTheme.warning)
                     } else if store.showingCachedData {
                         Text("Last synced data")
-                            .font(.caption2)
-                            .foregroundStyle(FinzTheme.saffron)
+                            .font(.caption)
+                            .foregroundStyle(FinzTheme.warning)
                     }
                 }
                 .padding()
@@ -109,19 +142,22 @@ struct RootView: View {
             NavigationStack {
                 sectionView(section ?? .home)
                     .navigationTitle((section ?? .home).title)
-                    .toolbar { toolbarItems }
+                    .toolbar { toolbarItems(for: section ?? .home) }
             }
         }
         .navigationSplitViewStyle(.balanced)
     }
 
     @ToolbarContentBuilder
-    private var toolbarItems: some ToolbarContent {
-        ToolbarItem(placement: .topBarTrailing) {
-            Button {
-                showQuickAdd = true
-            } label: {
-                Label("Quick Add", systemImage: "plus.circle.fill")
+    private func toolbarItems(for item: AppSection) -> some ToolbarContent {
+        if item.showsQuickAdd {
+            ToolbarItem(placement: .topBarTrailing) {
+                Button {
+                    showQuickAdd = true
+                } label: {
+                    Label("Add spend", systemImage: "plus")
+                }
+                .accessibilityLabel("Add spend")
             }
         }
         ToolbarItem(placement: .topBarLeading) {
@@ -138,25 +174,11 @@ struct RootView: View {
         )
     }
 
-    private var quickAddButton: some View {
-        Button {
-            showQuickAdd = true
-        } label: {
-            Image(systemName: "plus")
-                .font(.title2.weight(.bold))
-                .foregroundStyle(FinzTheme.ink)
-                .frame(width: 58, height: 58)
-                .background(FinzTheme.gold, in: Circle())
-                .shadow(color: FinzTheme.gold.opacity(0.35), radius: 10, y: 4)
-        }
-        .accessibilityLabel("Quick Add")
-    }
-
     @ViewBuilder
     private func sectionView(_ item: AppSection) -> some View {
         switch item {
         case .home:
-            HomeView(onEdit: { editing = $0 }, onQuickAdd: { showQuickAdd = true })
+            HomeView(onEdit: { editing = $0 })
         case .spends:
             SpendsView(onEdit: { editing = $0 })
         case .plan:

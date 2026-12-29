@@ -16,19 +16,16 @@ struct CheckInSheet: View {
             Form {
                 Section("Latest bank balances") {
                     ForEach(store.accounts.filter { $0.accountType == .bank || $0.accountType == .cash }) { account in
-                        HStack {
-                            VStack(alignment: .leading) {
-                                Text(account.displayName)
-                                Text("Now \(MoneyFormat.inr(minor: account.balanceMinor ?? 0))")
-                                    .font(.caption)
-                                    .foregroundStyle(.secondary)
-                            }
-                            Spacer()
-                            TextField("Balance", text: binding(for: account.id))
+                        VStack(alignment: .leading, spacing: FinzTheme.spaceS) {
+                            Text(account.displayName)
+                                .font(.body.weight(.medium))
+                            Text("Now \(MoneyFormat.inr(minor: account.balanceMinor ?? 0))")
+                                .font(.caption)
+                                .foregroundStyle(FinzTheme.secondaryText)
+                            TextField("Reported balance", text: binding(for: account.id))
                                 .keyboardType(.decimalPad)
-                                .multilineTextAlignment(.trailing)
-                                .frame(width: 120)
                         }
+                        .padding(.vertical, FinzTheme.spaceXS)
                     }
                 }
 
@@ -44,26 +41,28 @@ struct CheckInSheet: View {
                     }
                     .disabled(loading)
                     if preview == nil, let error = store.lastError {
-                        Text(error).font(.footnote).foregroundStyle(.secondary)
+                        Text(error).font(.footnote).foregroundStyle(FinzTheme.secondaryText)
                     }
                 }
 
                 if let preview {
                     Section("Live preview") {
                         ForEach(preview.accounts ?? []) { row in
-                            VStack(alignment: .leading, spacing: 6) {
-                                Text(row.accountName ?? "Account").font(.headline)
+                            VStack(alignment: .leading, spacing: FinzTheme.spaceS) {
+                                Text(row.accountName ?? "Account")
+                                    .font(.headline)
                                 previewLine("Drop", row.dropMinor)
                                 previewLine("Logged spends", row.loggedSpendMinor)
                                 previewLine("Logged income", row.loggedIncomeMinor)
                                 previewLine("Unaccounted", row.unaccountedMinor)
                                 if let suggestion = row.suggestedAdjustment {
-                                    Text("Suggested: \(suggestion.category ?? "Miscellaneous / Unaccounted") \(MoneyFormat.inr(minor: suggestion.amountMinor ?? 0, signed: true))")
+                                    Text("Correction, not income: \(suggestion.category ?? "Miscellaneous / Unaccounted") \(MoneyFormat.inr(minor: suggestion.amountMinor ?? 0, signed: true))")
                                         .font(.caption)
-                                        .foregroundStyle(FinzTheme.saffron)
+                                        .foregroundStyle(FinzTheme.secondaryText)
+                                        .fixedSize(horizontal: false, vertical: true)
                                 }
                             }
-                            .padding(.vertical, 4)
+                            .padding(.vertical, FinzTheme.spaceXS)
                         }
                         HStack {
                             Text("Total unaccounted")
@@ -88,9 +87,9 @@ struct CheckInSheet: View {
             }
             .onAppear {
                 for account in store.accounts where account.accountType == .bank || account.accountType == .cash {
-                    balances[account.id] = String(format: "%.2f", Double(account.balanceMinor ?? 0) / 100.0)
+                    balances[account.id] = majorAmount(account.balanceMinor ?? 0)
                 }
-                newFloor = String(format: "%.2f", Double(store.floor?.currentFloorMinor ?? 0) / 100.0)
+                newFloor = majorAmount(store.floor?.currentFloorMinor ?? 0)
             }
         }
     }
@@ -104,7 +103,7 @@ struct CheckInSheet: View {
 
     private func previewLine(_ title: String, _ minor: Int64?) -> some View {
         HStack {
-            Text(title).foregroundStyle(.secondary)
+            Text(title).foregroundStyle(FinzTheme.secondaryText)
             Spacer()
             MoneyText(minor: minor ?? 0, signed: true, font: .subheadline)
         }
@@ -134,5 +133,10 @@ struct CheckInSheet: View {
         await store.commitCheckin(request())
         loading = false
         dismiss()
+    }
+
+    private func majorAmount(_ minor: Int64) -> String {
+        if minor % 100 == 0 { return String(minor / 100) }
+        return String(format: "%.2f", Double(minor) / 100.0)
     }
 }

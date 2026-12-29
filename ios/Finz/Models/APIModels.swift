@@ -16,7 +16,12 @@ enum AccountType: String, Codable, CaseIterable, Identifiable {
 enum TransactionType: String, Codable, CaseIterable, Identifiable {
     case expense, income, transfer, adjustment
     var id: String { rawValue }
-    var label: String { rawValue.capitalized }
+    var label: String {
+        switch self {
+        case .adjustment: return "Correction"
+        default: return rawValue.capitalized
+        }
+    }
 }
 
 enum CommitmentKind: String, Codable, CaseIterable, Identifiable {
@@ -806,9 +811,13 @@ struct IndmoneyCredentialsRequest: Codable {
 }
 
 enum SpendCategory {
-    static let all = [
+    static let expense = [
         "Food", "Groceries", "Transport", "Rent", "Utilities",
-        "Shopping", "Health", "Entertainment", "EMI", "Transfer",
-        "Salary", "Miscellaneous / Unaccounted", "Other"
+        "Shopping", "Health", "Entertainment", "EMI",
+        "Miscellaneous / Unaccounted", "Other"
     ]
+    static let income = [
+        "Salary", "Deposit interest", "Other"
+    ]
+    static let all = expense + ["Transfer", "Salary", "Deposit interest"]
 }

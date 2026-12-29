@@ -1,47 +1,55 @@
+import Charts
 import SwiftUI
+import UIKit
 
 struct NetWorthView: View {
     @EnvironmentObject private var store: FinzStore
     @Environment(\.horizontalSizeClass) private var sizeClass
-    @Environment(\.colorScheme) private var scheme
+    @Environment(\.dynamicTypeSize) private var typeSize
     @State private var showAccount = false
     @State private var showHolding = false
     @State private var editingAccount: Account?
     @State private var editingHolding: Holding?
     @State private var editingDeposit: Deposit?
     @State private var showDeposit = false
-    @State private var selectedHolding: Holding.ID?
-    @State private var selectedDeposit: Deposit.ID?
 
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 16) {
-                summaryCard
+            VStack(alignment: .leading, spacing: FinzTheme.spaceL) {
                 if sizeClass == .regular {
-                    HStack(alignment: .top, spacing: 16) {
+                    EqualHeightRow {
+                        summaryCard
+                        allocationChart
+                    }
+                    EqualHeightRow {
                         accountsCard
                         depositsColumn
                     }
                     holdingsCard
                 } else {
+                    summaryCard
+                    allocationChart
+                    metricsCard
                     accountsCard
                     depositsColumn
                     holdingsCard
                 }
             }
-            .padding()
+            .padding(FinzTheme.spaceL)
+            .padding(.bottom, FinzTheme.spaceXL)
         }
-        .background(FinzTheme.background(scheme).ignoresSafeArea())
+        .finzScreen()
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
                 Menu {
                     Button("Add account") { editingAccount = nil; showAccount = true }
                     Button("Add holding") { editingHolding = nil; showHolding = true }
                     Button("Add FD / RD") { editingDeposit = nil; showDeposit = true }
-                    Button("Refresh Quotes & FX") { Task { await store.refreshQuotesAndFX() } }
+                    Button("Refresh quotes & FX") { Task { await store.refreshQuotesAndFX() } }
                 } label: {
-                    Image(systemName: "plus")
+                    Label("Add", systemImage: "plus")
                 }
+                .accessibilityLabel("Add or refresh net worth")
             }
         }
         .sheet(isPresented: $showAccount) {
@@ -56,184 +64,305 @@ struct NetWorthView: View {
     }
 
     private var summaryCard: some View {
-        FinzCard(padding: 20) {
-            VStack(alignment: .leading, spacing: 10) {
+        FinzCard(padding: sizeClass == .regular ? FinzTheme.spaceL : FinzTheme.spaceXL, fillHeight: sizeClass == .regular) {
+            VStack(alignment: .leading, spacing: FinzTheme.spaceM) {
                 Text("Net worth")
-                    .font(.subheadline)
-                    .foregroundStyle(.secondary)
-                MoneyText(minor: store.netWorth?.netWorthMinor ?? 0, font: .system(size: 36, weight: .semibold, design: .rounded))
-                Text("Investments stay separate from Safe-to-Spend.")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
+                    .font(.subheadline.weight(.medium))
+                    .foregroundStyle(FinzTheme.secondaryText)
+                MoneyText(
+                    minor: displayedNetWorth,
+                    currency: store.displayUSD ? "USD" : "INR",
+                    font: .largeTitle,
+                    weight: .bold
+                )
+                .frame(maxWidth: .infinity, alignment: .leading)
+                UnhyphenatedText(
+                    text: "Investments and deposits stay out of Safe-to-Spend.",
+                    textStyle: .caption1,
+                    weight: .regular,
+                    color: UIColor(FinzTheme.secondaryText),
+                    lineLimit: 3
+                )
                 Picker("Display", selection: $store.displayUSD) {
                     Text("INR").tag(false)
                     Text("USD").tag(true)
                 }
                 .pickerStyle(.segmented)
                 if let pnl = store.portfolio?.pnlInrMinor {
-                    Text("Live P&L \(store.displayUSD ? MoneyFormat.usd(minor: store.portfolio?.pnlUsdMinor ?? 0, signed: true) : MoneyFormat.inr(minor: pnl, signed: true))")
-                        .font(.subheadline.weight(.semibold))
-                        .foregroundStyle((pnl >= 0) ? FinzTheme.positive : FinzTheme.negative)
+                    let shown = store.displayUSD ? (store.portfolio?.pnlUsdMinor ?? 0) : pnl
+                    HStack {
+                        Text("Holdings gain / loss")
+                            .font(.subheadline)
+                            .foregroundStyle(FinzTheme.secondaryText)
+                        Spacer()
+                        MoneyText(
+                            minor: shown,
+                            currency: store.displayUSD ? "USD" : "INR",
+                            signed: true,
+                            font: .subheadline,
+                            color: shown >= 0 ? FinzTheme.positive : FinzTheme.negative
+                        )
+                    }
                 }
-                LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 10) {
-                    metric("Banks", store.netWorth?.banksMinor)
-                    metric("Cash", store.netWorth?.cashMinor)
-                    metric("Deposits", store.netWorth?.depositsMinor)
-                    metric("Indian stocks", store.netWorth?.indianStocksMinor)
-                    metric("US stocks (INR)", store.netWorth?.usStocksInrMinor)
-                    metric("Liabilities", store.netWorth?.liabilitiesMinor)
+                if sizeClass == .regular {
+                    metricsGrid
+                    if let fx = store.netWorth?.fxUsdinrMicros ?? store.fx?.rateMicros {
+                        Text("USDINR \(MoneyFormat.fxRate(micros: fx))")
+                            .font(.caption)
+                            .foregroundStyle(FinzTheme.secondaryText)
+                            .monospacedDigit()
+                    }
                 }
+            }
+        }
+    }
+
+    private var metricsCard: some View {
+        FinzCard {
+            VStack(alignment: .leading, spacing: FinzTheme.spaceM) {
+                metricsGrid
                 if let fx = store.netWorth?.fxUsdinrMicros ?? store.fx?.rateMicros {
                     Text("USDINR \(MoneyFormat.fxRate(micros: fx))")
                         .font(.caption)
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(FinzTheme.secondaryText)
+                        .monospacedDigit()
                 }
             }
         }
+    }
+
+    private var displayedNetWorth: Int64 {
+        let inr = store.netWorth?.netWorthMinor ?? 0
+        return store.displayUSD ? usdFromINR(inr) : inr
+    }
+
+    @ViewBuilder
+    private var metricsGrid: some View {
+        let items: [(String, Int64)] = [
+            ("Banks", store.netWorth?.banksMinor ?? 0),
+            ("Cash", store.netWorth?.cashMinor ?? 0),
+            ("Deposits", store.netWorth?.depositsMinor ?? 0),
+            ("Indian stocks", store.netWorth?.indianStocksMinor ?? 0),
+            ("US stocks", store.netWorth?.usStocksInrMinor ?? 0),
+            ("Liabilities", store.netWorth?.liabilitiesMinor ?? 0)
+        ]
+        LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: FinzTheme.spaceM) {
+            ForEach(items, id: \.0) { item in
+                MetricTile(
+                    title: item.0,
+                    minor: store.displayUSD ? usdFromINR(item.1) : item.1,
+                    currency: store.displayUSD ? "USD" : "INR"
+                )
+            }
+        }
+    }
+
+    @ViewBuilder
+    private var allocationChart: some View {
+        let slices = allocation
+        FinzCard(fillHeight: sizeClass == .regular) {
+            VStack(alignment: .leading, spacing: FinzTheme.spaceM) {
+                SectionLabel(title: "Allocation")
+                if slices.isEmpty {
+                    EmptyState(title: "No allocation yet", detail: "Accounts, deposits, and holdings make up this split.", systemImage: "chart.pie")
+                } else if sizeClass == .regular || typeSize.isAccessibilitySize {
+                    Chart(slices) { slice in
+                        SectorMark(
+                            angle: .value("Value", Double(slice.amount) / 100.0),
+                            innerRadius: .ratio(0.58),
+                            angularInset: 1.5
+                        )
+                        .foregroundStyle(by: .value("Bucket", slice.name))
+                    }
+                    .chartForegroundStyleScale(
+                        domain: slices.map(\.name),
+                        range: allocationColors(slices.count)
+                    )
+                    .chartLegend(.hidden)
+                    .frame(minHeight: sizeClass == .regular ? 200 : 180)
+                    .accessibilityLabel("Net worth allocation")
+                    allocationRows(slices)
+                } else {
+                    HStack(alignment: .center, spacing: FinzTheme.spaceL) {
+                        Chart(slices) { slice in
+                            SectorMark(
+                                angle: .value("Value", Double(slice.amount) / 100.0),
+                                innerRadius: .ratio(0.58),
+                                angularInset: 1.5
+                            )
+                            .foregroundStyle(by: .value("Bucket", slice.name))
+                        }
+                        .chartForegroundStyleScale(
+                            domain: slices.map(\.name),
+                            range: allocationColors(slices.count)
+                        )
+                        .chartLegend(.hidden)
+                        .frame(width: 112, height: 112)
+                        .accessibilityLabel("Net worth allocation")
+                        VStack(alignment: .leading, spacing: FinzTheme.spaceS) {
+                            ForEach(Array(slices.enumerated()), id: \.element.id) { index, slice in
+                                HStack(spacing: FinzTheme.spaceS) {
+                                    Circle()
+                                        .fill(allocationColors(slices.count)[index])
+                                        .frame(width: 8, height: 8)
+                                    Text(slice.name)
+                                        .font(.caption)
+                                        .foregroundStyle(FinzTheme.primaryText)
+                                        .lineLimit(1)
+                                    Spacer(minLength: 4)
+                                    MoneyText(minor: slice.amount, font: .caption)
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .top)
+    }
+
+    @ViewBuilder
+    private func allocationRows(_ slices: [AllocationSlice]) -> some View {
+        ForEach(slices) { slice in
+            HStack {
+                Text(slice.name)
+                    .font(.subheadline)
+                    .foregroundStyle(FinzTheme.primaryText)
+                Spacer()
+                MoneyText(minor: slice.amount, font: .subheadline)
+            }
+        }
+    }
+
+    private var allocation: [AllocationSlice] {
+        [
+            AllocationSlice(name: "Banks", amount: store.netWorth?.banksMinor ?? 0),
+            AllocationSlice(name: "Cash", amount: store.netWorth?.cashMinor ?? 0),
+            AllocationSlice(name: "Deposits", amount: store.netWorth?.depositsMinor ?? 0),
+            AllocationSlice(name: "Indian stocks", amount: store.netWorth?.indianStocksMinor ?? 0),
+            AllocationSlice(name: "US stocks", amount: store.netWorth?.usStocksInrMinor ?? 0)
+        ].filter { $0.amount > 0 }
     }
 
     private var accountsCard: some View {
-        FinzCard {
-            VStack(alignment: .leading, spacing: 10) {
-                HStack {
-                    SectionLabel(title: "Accounts")
-                    Spacer()
-                    Button("Add") { editingAccount = nil; showAccount = true }
-                        .font(.caption.weight(.semibold))
-                }
-                ForEach(store.accounts) { account in
-                    HStack {
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text(account.displayName).font(.body.weight(.medium))
-                            Text("\(account.accountType.label) · \(account.institution ?? "")")
-                                .font(.caption)
-                                .foregroundStyle(.secondary)
-                            if account.includeInSafeToSpend == true {
-                                Text("In Safe-to-Spend")
-                                    .font(.caption2)
-                                    .foregroundStyle(FinzTheme.gold)
+        FinzCard(fillHeight: sizeClass == .regular) {
+            VStack(alignment: .leading, spacing: FinzTheme.spaceM) {
+                SectionLabel(title: "Accounts")
+                if store.accounts.isEmpty {
+                    EmptyState(title: "No accounts", detail: "Add a bank, cash, card, or brokerage account.", systemImage: "building.columns")
+                } else {
+                    ForEach(store.accounts) { account in
+                        Button {
+                            editingAccount = account
+                            showAccount = true
+                        } label: {
+                            HStack(alignment: .center) {
+                                VStack(alignment: .leading, spacing: 2) {
+                                    Text(account.displayName)
+                                        .font(.body.weight(.medium))
+                                        .foregroundStyle(FinzTheme.primaryText)
+                                        .lineLimit(2)
+                                    Text("\(account.accountType.label) · \(account.institution ?? "")")
+                                        .font(.caption)
+                                        .foregroundStyle(FinzTheme.secondaryText)
+                                        .lineLimit(1)
+                                    if account.includeInSafeToSpend == true {
+                                        Text("In Safe-to-Spend")
+                                            .font(.caption)
+                                            .foregroundStyle(FinzTheme.accent)
+                                    }
+                                }
+                                Spacer(minLength: FinzTheme.spaceS)
+                                MoneyText(
+                                    minor: account.balanceMinor ?? 0,
+                                    currency: account.currency ?? "INR",
+                                    font: .subheadline
+                                )
                             }
+                            .frame(minHeight: FinzTheme.minTarget)
                         }
-                        Spacer()
-                        MoneyText(
-                            minor: account.balanceMinor ?? 0,
-                            currency: account.currency ?? "INR",
-                            font: .subheadline
-                        )
-                    }
-                    .contentShape(Rectangle())
-                    .onTapGesture {
-                        editingAccount = account
-                        showAccount = true
+                        .buttonStyle(.plain)
                     }
                 }
             }
         }
+        .frame(maxWidth: .infinity, alignment: .top)
     }
 
     private var depositsColumn: some View {
-        FinzCard {
-            VStack(alignment: .leading, spacing: 10) {
+        FinzCard(fillHeight: sizeClass == .regular) {
+            VStack(alignment: .leading, spacing: FinzTheme.spaceM) {
                 SectionLabel(title: "FD / RD")
-                HStack {
-                    Spacer()
-                    Button("Add") { editingDeposit = nil; showDeposit = true }
-                        .font(.caption.weight(.semibold))
-                }
-                if sizeClass == .regular {
-                    Table(store.deposits, selection: $selectedDeposit) {
-                        TableColumn("Institution") { Text($0.institution ?? "—") }
-                        TableColumn("Type") { Text($0.depositType.label) }
-                        TableColumn("Accrued") { MoneyText(minor: $0.accruedValueMinor ?? 0, font: .caption) }
-                        TableColumn("Maturity") { MoneyText(minor: $0.maturityValueMinor ?? 0, font: .caption) }
-                    }
-                    .frame(minHeight: 160)
-                    .onChange(of: selectedDeposit) { _, id in
-                        if let id, let deposit = store.deposits.first(where: { $0.id == id }) {
-                            editingDeposit = deposit
-                            showDeposit = true
-                            selectedDeposit = nil
-                        }
-                    }
+                if store.deposits.isEmpty {
+                    EmptyState(title: "No deposits", detail: "Locked FDs and RDs appear here with accrued value.", systemImage: "lock")
                 } else {
                     ForEach(store.deposits) { deposit in
-                        HStack {
-                            VStack(alignment: .leading) {
-                                Text(deposit.institution ?? "Deposit")
-                                Text(deposit.depositType.label).font(.caption).foregroundStyle(.secondary)
-                            }
-                            Spacer()
-                            MoneyText(minor: deposit.accruedValueMinor ?? 0, font: .subheadline)
-                        }
-                        .onTapGesture {
+                        Button {
                             editingDeposit = deposit
                             showDeposit = true
+                        } label: {
+                            VStack(alignment: .leading, spacing: FinzTheme.spaceS) {
+                                HStack {
+                                    VStack(alignment: .leading, spacing: 2) {
+                                        Text(deposit.institution ?? "Deposit")
+                                            .font(.body.weight(.medium))
+                                            .foregroundStyle(FinzTheme.primaryText)
+                                        Text("\(deposit.depositType.label) · \(deposit.isClosed ? "Closed" : "Matures \(IST.displayDate(deposit.maturityDate))")")
+                                            .font(.caption)
+                                            .foregroundStyle(FinzTheme.secondaryText)
+                                    }
+                                    Spacer()
+                                    MoneyText(minor: deposit.accruedValueMinor ?? 0, font: .subheadline)
+                                }
+                                ProgressTrack(value: depositProgress(deposit))
+                            }
+                            .frame(minHeight: FinzTheme.minTarget)
                         }
+                        .buttonStyle(.plain)
                     }
                 }
             }
         }
+        .frame(maxWidth: .infinity, alignment: .top)
     }
 
     private var holdingsCard: some View {
         FinzCard {
-            VStack(alignment: .leading, spacing: 10) {
-                HStack {
-                    SectionLabel(title: "Holdings")
-                    Spacer()
-                    Button("Add") { editingHolding = nil; showHolding = true }
-                        .font(.caption.weight(.semibold))
-                }
+            VStack(alignment: .leading, spacing: FinzTheme.spaceM) {
+                SectionLabel(title: "Holdings")
                 Text("Zerodha, INDmoney, and Vested stay out of Safe-to-Spend.")
                     .font(.caption)
-                    .foregroundStyle(.secondary)
-                Button("Refresh Quotes & FX") {
-                    Task { await store.refreshQuotesAndFX() }
-                }
-                .font(.caption.weight(.semibold))
-                if sizeClass == .regular {
-                    Table(store.holdings, selection: $selectedHolding) {
-                        TableColumn("Broker") { Text($0.brokerKind.label) }
-                        TableColumn("Symbol") { Text($0.symbol ?? "—") }
-                        TableColumn("Market") { Text($0.market ?? "—") }
-                        TableColumn("Qty") { Text(String(format: "%.2f", $0.quantity ?? 0)) }
-                        TableColumn("Value") {
-                            holdingValueText($0)
-                        }
-                        TableColumn("P&L") {
-                            pnlText($0)
-                        }
-                    }
-                    .frame(minHeight: 220)
-                    .onChange(of: selectedHolding) { _, id in
-                        if let id, let holding = store.holdings.first(where: { $0.id == id }) {
-                            editingHolding = holding
-                            showHolding = true
-                        }
-                    }
+                    .foregroundStyle(FinzTheme.secondaryText)
+                if store.holdings.isEmpty {
+                    EmptyState(title: "No holdings", detail: "Add a holding or sync a broker from Settings.", systemImage: "chart.line.uptrend.xyaxis")
                 } else {
                     ForEach(groupedHoldings, id: \.broker) { group in
                         Text(group.label)
                             .font(.caption.weight(.semibold))
-                            .foregroundStyle(.secondary)
+                            .foregroundStyle(FinzTheme.secondaryText)
                         ForEach(group.items) { holding in
-                            HStack {
-                                VStack(alignment: .leading, spacing: 2) {
-                                    Text(holding.symbol ?? "Holding").font(.body.weight(.medium))
-                                    Text("\(holding.brokerKind.label) · \(holding.market ?? "")")
-                                        .font(.caption)
-                                        .foregroundStyle(.secondary)
-                                }
-                                Spacer()
-                                VStack(alignment: .trailing) {
-                                    holdingValueText(holding)
-                                    pnlText(holding)
-                                }
-                            }
-                            .onTapGesture {
+                            Button {
                                 editingHolding = holding
                                 showHolding = true
+                            } label: {
+                                HStack {
+                                    VStack(alignment: .leading, spacing: 2) {
+                                        Text(holding.symbol ?? "Holding")
+                                            .font(.body.weight(.medium))
+                                            .foregroundStyle(FinzTheme.primaryText)
+                                        Text("\(holding.brokerKind.label) · \(holding.market ?? "") · qty \(quantityText(holding.quantity))")
+                                            .font(.caption)
+                                            .foregroundStyle(FinzTheme.secondaryText)
+                                    }
+                                    Spacer()
+                                    VStack(alignment: .trailing, spacing: 2) {
+                                        holdingValueText(holding)
+                                        pnlText(holding)
+                                    }
+                                }
+                                .frame(minHeight: FinzTheme.minTarget)
                             }
+                            .buttonStyle(.plain)
                         }
                     }
                 }
@@ -256,9 +385,9 @@ struct NetWorthView: View {
             let usd = (holding.currency ?? "INR").uppercased() == "USD"
                 ? (holding.marketValueMinor ?? 0)
                 : usdFromINR(holding.marketValueInrMinor ?? 0)
-            MoneyText(minor: usd, currency: "USD", font: .caption)
+            MoneyText(minor: usd, currency: "USD", font: .subheadline)
         } else {
-            MoneyText(minor: holding.marketValueInrMinor ?? holding.marketValueMinor ?? 0, font: .caption)
+            MoneyText(minor: holding.marketValueInrMinor ?? holding.marketValueMinor ?? 0, font: .subheadline)
         }
     }
 
@@ -267,8 +396,13 @@ struct NetWorthView: View {
         let pnl = store.displayUSD
             ? ((holding.currency ?? "").uppercased() == "USD" ? (holding.pnlMinor ?? 0) : usdFromINR(holding.pnlInrMinor ?? 0))
             : (holding.pnlInrMinor ?? holding.pnlMinor ?? 0)
-        MoneyText(minor: pnl, currency: store.displayUSD ? "USD" : "INR", signed: true, font: .caption2)
-            .foregroundStyle(pnl >= 0 ? FinzTheme.positive : FinzTheme.negative)
+        MoneyText(
+            minor: pnl,
+            currency: store.displayUSD ? "USD" : "INR",
+            signed: true,
+            font: .caption,
+            color: pnl >= 0 ? FinzTheme.positive : FinzTheme.negative
+        )
     }
 
     private func usdFromINR(_ inr: Int64) -> Int64 {
@@ -277,12 +411,50 @@ struct NetWorthView: View {
         return (inr * 1_000_000) / rate
     }
 
-    private func metric(_ title: String, _ value: Int64?) -> some View {
-        VStack(alignment: .leading, spacing: 2) {
-            Text(title).font(.caption).foregroundStyle(.secondary)
-            MoneyText(minor: value ?? 0, font: .subheadline)
-        }
+    private func depositProgress(_ deposit: Deposit) -> Double {
+        let maturity = Double(deposit.maturityValueMinor ?? 0)
+        guard maturity > 0 else { return 0 }
+        return min(1, Double(deposit.accruedValueMinor ?? 0) / maturity)
     }
+
+    private func allocationColors(_ count: Int) -> [Color] {
+        let palette: [Color] = [
+            FinzTheme.accent,
+            Color(uiColor: UIColor { trait in
+                trait.userInterfaceStyle == .dark
+                    ? UIColor(red: 0.55, green: 0.62, blue: 0.70, alpha: 1)
+                    : UIColor(red: 0.42, green: 0.48, blue: 0.55, alpha: 1)
+            }),
+            Color(uiColor: UIColor { trait in
+                trait.userInterfaceStyle == .dark
+                    ? UIColor(red: 0.45, green: 0.72, blue: 0.86, alpha: 1)
+                    : UIColor(red: 0.18, green: 0.46, blue: 0.62, alpha: 1)
+            }),
+            Color(uiColor: UIColor { trait in
+                trait.userInterfaceStyle == .dark
+                    ? UIColor(red: 0.78, green: 0.70, blue: 0.52, alpha: 1)
+                    : UIColor(red: 0.48, green: 0.40, blue: 0.24, alpha: 1)
+            }),
+            Color(uiColor: UIColor { trait in
+                trait.userInterfaceStyle == .dark
+                    ? UIColor(red: 0.62, green: 0.58, blue: 0.82, alpha: 1)
+                    : UIColor(red: 0.36, green: 0.32, blue: 0.58, alpha: 1)
+            })
+        ]
+        return Array(palette.prefix(max(count, 1)))
+    }
+
+    private func quantityText(_ quantity: Double?) -> String {
+        let value = quantity ?? 0
+        if value == value.rounded() { return String(Int(value)) }
+        return String(format: "%.2f", value)
+    }
+}
+
+private struct AllocationSlice: Identifiable {
+    var id: String { name }
+    let name: String
+    let amount: Int64
 }
 
 struct AccountEditor: View {
@@ -332,7 +504,7 @@ struct AccountEditor: View {
                 type = existing.accountType
                 institution = existing.institution ?? ""
                 currency = existing.currency ?? "INR"
-                balance = String(format: "%.2f", Double(existing.balanceMinor ?? 0) / 100)
+                balance = majorAmount(existing.balanceMinor ?? 0)
                 include = existing.includeInSafeToSpend ?? false
                 notes = existing.notes ?? ""
             }
@@ -404,8 +576,8 @@ struct HoldingEditor: View {
                 symbol = existing.symbol ?? ""
                 market = Market(rawValue: existing.market ?? "IN") ?? .india
                 quantity = String(existing.quantity ?? 0)
-                avg = String(format: "%.2f", Double(existing.avgBuyPriceMinor ?? 0) / 100)
-                latest = String(format: "%.2f", Double(existing.latestPriceMinor ?? 0) / 100)
+                avg = majorAmount(existing.avgBuyPriceMinor ?? 0)
+                latest = majorAmount(existing.latestPriceMinor ?? 0)
                 currency = existing.currency ?? "INR"
             }
         }
@@ -424,4 +596,9 @@ struct HoldingEditor: View {
         await store.saveHolding(write, existingId: existing?.id)
         dismiss()
     }
+}
+
+private func majorAmount(_ minor: Int64) -> String {
+    if minor % 100 == 0 { return String(minor / 100) }
+    return String(format: "%.2f", Double(minor) / 100.0)
 }

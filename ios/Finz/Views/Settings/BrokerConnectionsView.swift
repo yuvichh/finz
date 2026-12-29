@@ -18,7 +18,7 @@ struct BrokerConnectionsView: View {
             Section {
                 Text("These screens connect brokerage accounts for holdings. Finz does not link bank accounts. Bank and cash balances are entered or checked in by you.")
                     .font(.footnote)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(FinzTheme.secondaryText)
             }
 
             Section("Zerodha Kite Connect Personal") {
@@ -88,7 +88,7 @@ struct BrokerConnectionsView: View {
                 Button("Import Vested holdings CSV") { showVestedImporter = true }
                 Text("CSV columns: symbol, quantity, average price in USD.")
                     .font(.footnote)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(FinzTheme.secondaryText)
             }
 
             Section("Market") {

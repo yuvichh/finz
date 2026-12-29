@@ -2,7 +2,7 @@ import SwiftUI
 
 struct SettingsView: View {
     @EnvironmentObject private var store: FinzStore
-    @Environment(\.colorScheme) private var scheme
+    @AppStorage("finz.appearance") private var appearance = AppearanceMode.system.rawValue
     @State private var connectionResult = ""
     @State private var payday = 30
     @State private var fxRate = "83.50"
@@ -11,6 +11,16 @@ struct SettingsView: View {
 
     var body: some View {
         Form {
+            Section("Appearance") {
+                Picker("Theme", selection: $appearance) {
+                    ForEach(AppearanceMode.allCases) { mode in
+                        Text(mode.title).tag(mode.rawValue)
+                    }
+                }
+                .pickerStyle(.segmented)
+                .accessibilityLabel("Appearance")
+            }
+
             Section("Backend") {
                 TextField("Base URL", text: $store.baseURLString)
                     .textInputAutocapitalization(.never)
@@ -28,7 +38,7 @@ struct SettingsView: View {
                     }
                 Text("Use an HTTPS URL for a hosted server. Simulator can use http://127.0.0.1:8080. If the server is unreachable, Finz shows an error or last synced data, never sample balances as real money. There is no bank-link connection; balances are entered or checked in by you.")
                     .font(.footnote)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(FinzTheme.secondaryText)
                 Button("Save and reconnect") {
                     store.persistSettings()
                     store.needsSetup = false
@@ -54,7 +64,7 @@ struct SettingsView: View {
                     LabeledContent("Pending spends", value: "\(store.pendingSpendCount)")
                 }
                 if let error = store.lastError {
-                    Text(error).font(.footnote).foregroundStyle(.secondary)
+                    Text(error).font(.footnote).foregroundStyle(FinzTheme.secondaryText)
                 }
             }
 
@@ -70,11 +80,11 @@ struct SettingsView: View {
                 NavigationLink("Broker connections & market sync") {
                     BrokerConnectionsView()
                 }
-                Button("Refresh Quotes & FX") {
+                Button("Refresh quotes & FX") {
                     Task { await store.refreshQuotesAndFX() }
                 }
                 Button("Import Spendee / bank CSV") { showCSV = true }
-                Button("Paste Bank Alert") { showAlert = true }
+                Button("Paste bank alert") { showAlert = true }
             }
 
             Section("USDINR") {
@@ -87,7 +97,7 @@ struct SettingsView: View {
                 }
                 Text("Stored as micros. 83.50 is 83500000.")
                     .font(.footnote)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(FinzTheme.secondaryText)
             }
 
             Section("About") {
@@ -97,7 +107,7 @@ struct SettingsView: View {
             }
         }
         .scrollContentBackground(.hidden)
-        .background(FinzTheme.background(scheme).ignoresSafeArea())
+        .finzScreen()
         .onAppear {
             payday = store.remoteSettings?.paydayDay ?? store.dashboard?.paydayDay ?? 30
             fxRate = MoneyFormat.fxRate(micros: store.fx?.rateMicros)

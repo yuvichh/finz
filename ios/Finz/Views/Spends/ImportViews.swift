@@ -29,11 +29,11 @@ struct CSVImportSheet: View {
                             Text(row.note ?? "Row")
                             Text("\(row.occurredOn ?? "") · \(MoneyFormat.inr(minor: row.amountMinor ?? 0, signed: true))")
                                 .font(.caption)
-                                .foregroundStyle(.secondary)
+                                .foregroundStyle(FinzTheme.secondaryText)
                             if row.duplicate == true {
                                 Text("Already imported")
-                                    .font(.caption2)
-                                    .foregroundStyle(FinzTheme.saffron)
+                                    .font(.caption)
+                                    .foregroundStyle(FinzTheme.warning)
                             }
                         }
                     }
@@ -95,7 +95,7 @@ struct BankAlertSheet: View {
                     LabeledContent("Category", value: parsed.category ?? "—")
                     if parsed.duplicate == true {
                         Text("This alert was already imported.")
-                            .foregroundStyle(FinzTheme.saffron)
+                            .foregroundStyle(FinzTheme.warning)
                     }
                     Button("Log transaction") {
                         Task {
@@ -106,7 +106,7 @@ struct BankAlertSheet: View {
                 }
                 if !message.isEmpty { Text(message).font(.footnote) }
             }
-            .navigationTitle("Paste Bank Alert")
+            .navigationTitle("Paste bank alert")
             .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Close") { dismiss() } } }
         }
     }
