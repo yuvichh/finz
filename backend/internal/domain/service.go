@@ -77,9 +77,9 @@ func (s *Service) monthSpend(ctx context.Context, month string) (models.MonthSpe
 	}
 	var income, expense int64
 	for _, t := range txns {
-		if t.AmountMinor > 0 {
+		if CountsAsEarnedIncome(t) {
 			income += t.AmountMinor
-		} else {
+		} else if CountsAsSpend(t) {
 			expense += -t.AmountMinor
 		}
 	}
@@ -397,16 +397,40 @@ func (s *Service) CloseDeposit(ctx context.Context, id, closedOn string, closedV
 		return d, err
 	}
 	if creditAccountID != "" && value != 0 {
-		if _, err := s.ApplyTransaction(ctx, models.Transaction{
-			AccountID:   creditAccountID,
-			AmountMinor: value,
-			Type:        models.TxnAdjustment,
-			Category:    "Deposit close",
-			Note:        d.Institution + " " + string(d.Type) + " closed",
-			OccurredOn:  closedOn,
-			ClientID:    "deposit-close-" + d.ID,
-		}, true, nil); err != nil {
-			return d, err
+		principal := depositPrincipalMinor(d)
+		if principal < 0 {
+			principal = 0
+		}
+		if principal > value {
+			principal = value
+		}
+		interest := value - principal
+		note := d.Institution + " " + string(d.Type) + " closed"
+		if principal > 0 {
+			if _, err := s.ApplyTransaction(ctx, models.Transaction{
+				AccountID:   creditAccountID,
+				AmountMinor: principal,
+				Type:        models.TxnTransfer,
+				Category:    "Deposit principal",
+				Note:        note,
+				OccurredOn:  closedOn,
+				ClientID:    "deposit-close-" + d.ID,
+			}, true, nil); err != nil {
+				return d, err
+			}
+		}
+		if interest > 0 {
+			if _, err := s.ApplyTransaction(ctx, models.Transaction{
+				AccountID:   creditAccountID,
+				AmountMinor: interest,
+				Type:        models.TxnIncome,
+				Category:    "Deposit interest",
+				Note:        d.Institution + " interest",
+				OccurredOn:  closedOn,
+				ClientID:    "deposit-interest-" + d.ID,
+			}, true, nil); err != nil {
+				return d, err
+			}
 		}
 	}
 	return s.GetDeposit(ctx, id)

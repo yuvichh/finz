@@ -241,10 +241,15 @@ func (s *Postgres) SumTransactionsSince(ctx context.Context, accountID, sinceDat
 		}
 		for _, r := range rows {
 			net += r.AmountMinor
-			if r.AmountMinor < 0 {
-				spend += -r.AmountMinor
-			} else if r.AmountMinor > 0 {
-				income += r.AmountMinor
+			switch models.TxnType(r.Type) {
+			case models.TxnExpense:
+				if r.AmountMinor < 0 {
+					spend += -r.AmountMinor
+				}
+			case models.TxnIncome:
+				if r.AmountMinor > 0 {
+					income += r.AmountMinor
+				}
 			}
 		}
 		return spend, income, net, nil
@@ -261,10 +266,15 @@ func (s *Postgres) SumTransactionsSince(ctx context.Context, accountID, sinceDat
 	}
 	for _, r := range rows {
 		net += r.AmountMinor
-		if r.AmountMinor < 0 {
-			spend += -r.AmountMinor
-		} else if r.AmountMinor > 0 {
-			income += r.AmountMinor
+		switch models.TxnType(r.Type) {
+		case models.TxnExpense:
+			if r.AmountMinor < 0 {
+				spend += -r.AmountMinor
+			}
+		case models.TxnIncome:
+			if r.AmountMinor > 0 {
+				income += r.AmountMinor
+			}
 		}
 	}
 	return spend, income, net, nil

@@ -168,10 +168,10 @@ final class MockEngine {
             let unaccounted = drop - spend + income
             total += unaccounted
             let suggestion: SuggestedAdjustment? = unaccounted == 0 ? nil : SuggestedAdjustment(
-                amountMinor: -abs(unaccounted),
-                type: unaccounted > 0 ? "expense" : "income",
+                amountMinor: unaccounted,
+                type: "adjustment",
                 category: "Miscellaneous / Unaccounted",
-                note: "Bank check-in adjustment"
+                note: "Bank check-in miscellaneous / unaccounted"
             )
             rows.append(
                 CheckinAccountPreview(
