@@ -108,6 +108,7 @@ struct PlanView: View {
                         Text(commitmentSubtitle(item))
                             .font(.caption)
                             .foregroundStyle(FinzTheme.secondaryText)
+                            .fixedSize(horizontal: false, vertical: true)
                     }
                     Spacer(minLength: FinzTheme.spaceS)
                     MoneyText(minor: item.amountMinor ?? 0, font: .subheadline)
@@ -121,7 +122,7 @@ struct PlanView: View {
     private func commitmentSubtitle(_ item: Commitment) -> String {
         var parts = ["\(item.commitmentKind.label)", "due day \(item.dueDay ?? 1)"]
         if let left = item.remainingInstallments {
-            parts.append("\(left) left")
+            parts.append(left == 1 ? "1 EMI left" : "\(left) EMIs left")
         }
         if item.isPaidThisMonth {
             parts.append("paid")

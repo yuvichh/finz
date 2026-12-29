@@ -91,6 +91,7 @@ func PaydayRunway(today time.Time, paydayDay int, safeToSpend int64) models.Payd
 		paydayDay = 30
 	}
 	today = today.In(clock.Location())
+	today = clock.Date(today.Year(), today.Month(), today.Day())
 	next := clock.ClampDay(today.Year(), today.Month(), paydayDay)
 	if !next.After(today) {
 		nm := today.AddDate(0, 1, 0)

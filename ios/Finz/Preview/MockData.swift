@@ -347,7 +347,7 @@ final class MockEngine {
 
     private func paydayRunway(paydayDay: Int, safeToSpend: Int64) -> PaydayRunway {
         let cal = IST.calendar
-        let now = Date()
+        let now = cal.startOfDay(for: Date())
         let comps = cal.dateComponents([.year, .month, .day], from: now)
         let year = comps.year ?? 2026
         let month = comps.month ?? 12
@@ -358,7 +358,7 @@ final class MockEngine {
         if day >= clamped {
             next = cal.date(byAdding: .month, value: 1, to: next) ?? next
         }
-        let days = max(cal.dateComponents([.day], from: cal.startOfDay(for: now), to: next).day ?? 1, 1)
+        let days = max(cal.dateComponents([.day], from: now, to: next).day ?? 1, 1)
         return PaydayRunway(
             daysRemaining: days,
             perDayMinor: safeToSpend / Int64(days),

@@ -46,25 +46,21 @@ struct QuickAddSheet: View {
                 ScrollView {
                     VStack(alignment: .leading, spacing: FinzTheme.spaceM) {
                         SectionLabel(title: "Category")
-                        ScrollView(.horizontal, showsIndicators: false) {
-                            HStack(spacing: FinzTheme.spaceS) {
-                                ForEach(categories, id: \.self) { item in
-                                    FilterChip(title: item, selected: category == item) {
-                                        category = item
-                                    }
+                        ChipWrapLayout(spacing: FinzTheme.spaceS) {
+                            ForEach(categories, id: \.self) { item in
+                                FilterChip(title: item, selected: category == item) {
+                                    category = item
                                 }
                             }
                         }
 
                         SectionLabel(title: type == .income ? "Received in" : "Paid from")
-                        ScrollView(.horizontal, showsIndicators: false) {
-                            HStack(spacing: FinzTheme.spaceS) {
-                                ForEach(store.spendAccounts) { account in
-                                    FilterChip(title: account.displayName, selected: accountId == account.id) {
-                                        accountId = account.id
-                                    }
-                                    .accessibilityLabel(account.displayName)
+                        ChipWrapLayout(spacing: FinzTheme.spaceS) {
+                            ForEach(store.spendAccounts) { account in
+                                FilterChip(title: account.displayName, selected: accountId == account.id) {
+                                    accountId = account.id
                                 }
+                                .accessibilityLabel(account.displayName)
                             }
                         }
 

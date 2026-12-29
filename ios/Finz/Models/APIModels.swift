@@ -18,7 +18,7 @@ enum TransactionType: String, Codable, CaseIterable, Identifiable {
     var id: String { rawValue }
     var label: String {
         switch self {
-        case .adjustment: return "Correction"
+        case .adjustment: return "Adjust"
         default: return rawValue.capitalized
         }
     }

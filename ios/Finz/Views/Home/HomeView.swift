@@ -313,9 +313,16 @@ struct HomeView: View {
 
     private var actionRow: some View {
         Group {
-            HStack(spacing: FinzTheme.spaceM) {
-                affordButton
-                checkinButton
+            if typeSize.isAccessibilitySize {
+                VStack(spacing: FinzTheme.spaceM) {
+                    affordButton
+                    checkinButton
+                }
+            } else {
+                HStack(spacing: FinzTheme.spaceM) {
+                    affordButton
+                    checkinButton
+                }
             }
         }
     }
@@ -323,7 +330,8 @@ struct HomeView: View {
     private var affordButton: some View {
         Button { showAfford = true } label: {
             Label("Can I buy this?", systemImage: "questionmark.circle")
-                .lineLimit(1)
+                .lineLimit(2)
+                .multilineTextAlignment(.center)
                 .frame(maxWidth: .infinity, minHeight: FinzTheme.minTarget)
         }
         .buttonStyle(.borderedProminent)
@@ -332,7 +340,8 @@ struct HomeView: View {
     private var checkinButton: some View {
         Button { showCheckin = true } label: {
             Label("Check in", systemImage: "building.columns")
-                .lineLimit(1)
+                .lineLimit(2)
+                .multilineTextAlignment(.center)
                 .frame(maxWidth: .infinity, minHeight: FinzTheme.minTarget)
         }
         .buttonStyle(.bordered)

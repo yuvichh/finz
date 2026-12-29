@@ -145,6 +145,14 @@ func TestPaydayRunway(t *testing.T) {
 	if r.NextPayday != "2026-12-30" {
 		t.Fatalf("next = %s", r.NextPayday)
 	}
+	afternoon := clock.Date(2026, time.December, 29).Add(15 * time.Hour)
+	later := PaydayRunway(afternoon, 1, 1_70_101_00)
+	if later.DaysRemaining != 3 {
+		t.Fatalf("calendar days = %d", later.DaysRemaining)
+	}
+	if later.NextPayday != "2027-01-01" {
+		t.Fatalf("next payday = %s", later.NextPayday)
+	}
 }
 
 func TestFDAndRDValues(t *testing.T) {

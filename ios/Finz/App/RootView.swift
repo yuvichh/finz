@@ -34,6 +34,7 @@ enum AppSection: String, CaseIterable, Identifiable, Hashable {
 struct RootView: View {
     @EnvironmentObject private var store: FinzStore
     @Environment(\.horizontalSizeClass) private var sizeClass
+    @Environment(\.dynamicTypeSize) private var typeSize
     @State private var section: AppSection? = .home
     @State private var showQuickAdd = false
     @State private var editing: Transaction?
@@ -61,21 +62,29 @@ struct RootView: View {
         }
     }
 
+    private var tabBarHeight: CGFloat {
+        typeSize.isAccessibilitySize ? 64 : 78
+    }
+
     private var phoneLayout: some View {
-        TabView(selection: phoneSection) {
-            ForEach(AppSection.allCases) { item in
+        GeometryReader { geo in
+            VStack(spacing: 0) {
                 NavigationStack {
-                    sectionView(item)
-                        .navigationTitle(item.title)
-                        .toolbar { toolbarItems(for: item) }
+                    sectionView(section ?? .home)
+                        .navigationTitle((section ?? .home).title)
+                        .toolbar { toolbarItems(for: section ?? .home) }
                 }
-                .toolbar(.hidden, for: .tabBar)
-                .tag(item)
+                .id(section ?? .home)
+                .frame(width: geo.size.width, height: max(0, geo.size.height - tabBarHeight - geo.safeAreaInsets.bottom))
+                .clipped()
+                phoneTabBar
+                    .frame(height: tabBarHeight)
+                    .padding(.bottom, geo.safeAreaInsets.bottom)
+                    .background(FinzTheme.surface)
             }
+            .frame(width: geo.size.width, height: geo.size.height, alignment: .top)
         }
-        .safeAreaInset(edge: .bottom, spacing: 0) {
-            phoneTabBar
-        }
+        .ignoresSafeArea(edges: .bottom)
     }
 
     private var phoneTabBar: some View {
@@ -86,11 +95,13 @@ struct RootView: View {
                 } label: {
                     VStack(spacing: 4) {
                         Image(systemName: item.icon)
-                            .font(.body.weight(.semibold))
-                        Text(item.title)
-                            .font(.caption2.weight(.medium))
-                            .lineLimit(1)
-                            .minimumScaleFactor(0.8)
+                            .font(typeSize.isAccessibilitySize ? .title3.weight(.semibold) : .body.weight(.semibold))
+                        if !typeSize.isAccessibilitySize {
+                            Text(item.title)
+                                .font(.caption2.weight(.medium))
+                                .lineLimit(1)
+                                .minimumScaleFactor(0.8)
+                        }
                     }
                     .foregroundStyle((section ?? .home) == item ? FinzTheme.accent : FinzTheme.secondaryText)
                     .frame(maxWidth: .infinity, minHeight: FinzTheme.minTarget)
@@ -144,6 +155,7 @@ struct RootView: View {
                     .navigationTitle((section ?? .home).title)
                     .toolbar { toolbarItems(for: section ?? .home) }
             }
+            .id(section ?? .home)
         }
         .navigationSplitViewStyle(.balanced)
     }
@@ -165,13 +177,6 @@ struct RootView: View {
                 ProgressView()
             }
         }
-    }
-
-    private var phoneSection: Binding<AppSection> {
-        Binding(
-            get: { section ?? .home },
-            set: { section = $0 }
-        )
     }
 
     @ViewBuilder
