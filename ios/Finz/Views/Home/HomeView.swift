@@ -32,7 +32,7 @@ struct HomeView: View {
                                 .frame(maxWidth: .infinity)
                         } else {
                             Button("Retry") { Task { await store.refreshAll() } }
-                                .buttonStyle(.borderedProminent)
+                                .finzProminentButton()
                                 .frame(minHeight: FinzTheme.minTarget)
                         }
                     }
@@ -44,7 +44,6 @@ struct HomeView: View {
             }
             .padding(.horizontal, FinzTheme.spaceL)
             .padding(.top, FinzTheme.spaceM)
-            .padding(.bottom, FinzTheme.spaceXL)
         }
         .finzScreen()
         .refreshable { await store.refreshAll() }
@@ -97,7 +96,7 @@ struct HomeView: View {
                 categoryChart
                 trendChart
             }
-            HStack(alignment: .top, spacing: FinzTheme.spaceL) {
+            EqualHeightRow {
                 duesCard
                 recentCard
             }
@@ -259,8 +258,9 @@ struct HomeView: View {
                             x: .value("Day", point.day),
                             y: .value("Spent", Double(point.amount) / 100.0)
                         )
-                        .foregroundStyle(FinzTheme.accent.opacity(0.85))
+                        .foregroundStyle(FinzTheme.accent)
                     }
+                    .chartYScale(domain: 0...dailySpendCeiling)
                     .chartYAxis {
                         AxisMarks(position: .leading, values: .automatic(desiredCount: 3)) { value in
                             AxisGridLine()
@@ -311,6 +311,11 @@ struct HomeView: View {
         }
     }
 
+    private var dailySpendCeiling: Double {
+        let peak = dailySpend.map { Double($0.amount) / 100.0 }.max() ?? 0
+        return max(peak * 1.15, 1)
+    }
+
     private var actionRow: some View {
         Group {
             if typeSize.isAccessibilitySize {
@@ -334,7 +339,7 @@ struct HomeView: View {
                 .multilineTextAlignment(.center)
                 .frame(maxWidth: .infinity, minHeight: FinzTheme.minTarget)
         }
-        .buttonStyle(.borderedProminent)
+        .finzProminentButton()
     }
 
     private var checkinButton: some View {
@@ -351,7 +356,7 @@ struct HomeView: View {
     @ViewBuilder
     private var duesCard: some View {
         let dues = unpaidDues
-        FinzCard {
+        FinzCard(fillHeight: sizeClass == .regular) {
             VStack(alignment: .leading, spacing: FinzTheme.spaceM) {
                 SectionLabel(title: "Upcoming dues")
                 if dues.isEmpty {
@@ -387,7 +392,7 @@ struct HomeView: View {
     }
 
     private var recentCard: some View {
-        FinzCard {
+        FinzCard(fillHeight: sizeClass == .regular) {
             VStack(alignment: .leading, spacing: FinzTheme.spaceS) {
                 SectionLabel(title: "Recent")
                 let items = store.dashboard?.recentTransactions ?? Array(store.transactions.prefix(6))

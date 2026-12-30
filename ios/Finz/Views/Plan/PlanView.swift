@@ -35,7 +35,6 @@ struct PlanView: View {
                 }
             }
             .padding(FinzTheme.spaceL)
-            .padding(.bottom, FinzTheme.spaceXL)
         }
         .finzScreen()
         .toolbar {

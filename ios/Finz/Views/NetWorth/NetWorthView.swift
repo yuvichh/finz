@@ -29,14 +29,13 @@ struct NetWorthView: View {
                 } else {
                     summaryCard
                     allocationChart
-                    metricsCard
+                    breakdownCard
                     accountsCard
                     depositsColumn
                     holdingsCard
                 }
             }
             .padding(FinzTheme.spaceL)
-            .padding(.bottom, FinzTheme.spaceXL)
         }
         .finzScreen()
         .toolbar {
@@ -105,56 +104,73 @@ struct NetWorthView: View {
                     }
                 }
                 if sizeClass == .regular {
-                    metricsGrid
-                    if let fx = store.netWorth?.fxUsdinrMicros ?? store.fx?.rateMicros {
-                        Text("USDINR \(MoneyFormat.fxRate(micros: fx))")
-                            .font(.caption)
-                            .foregroundStyle(FinzTheme.secondaryText)
-                            .monospacedDigit()
-                    }
+                    breakdownRows
                 }
             }
         }
     }
 
-    private var metricsCard: some View {
+    private var breakdownCard: some View {
         FinzCard {
-            VStack(alignment: .leading, spacing: FinzTheme.spaceM) {
-                metricsGrid
-                if let fx = store.netWorth?.fxUsdinrMicros ?? store.fx?.rateMicros {
-                    Text("USDINR \(MoneyFormat.fxRate(micros: fx))")
-                        .font(.caption)
+            breakdownRows
+        }
+    }
+
+    private var breakdownRows: some View {
+        VStack(alignment: .leading, spacing: FinzTheme.spaceM) {
+            SectionLabel(title: "Breakdown")
+            detailRow("Assets", assetMinor)
+            detailRow("Liabilities", store.netWorth?.liabilitiesMinor ?? 0)
+            detailRow("Liquid", liquidMinor)
+            detailRow("Locked", lockedMinor)
+            if let fx = store.netWorth?.fxUsdinrMicros ?? store.fx?.rateMicros {
+                HStack {
+                    Text("USDINR")
+                        .font(.subheadline)
                         .foregroundStyle(FinzTheme.secondaryText)
+                    Spacer()
+                    Text(MoneyFormat.fxRate(micros: fx))
+                        .font(.subheadline.weight(.semibold))
                         .monospacedDigit()
+                        .foregroundStyle(FinzTheme.primaryText)
                 }
+                .frame(minHeight: FinzTheme.minTarget)
             }
         }
+    }
+
+    private func detailRow(_ title: String, _ minor: Int64) -> some View {
+        HStack {
+            Text(title)
+                .font(.subheadline)
+                .foregroundStyle(FinzTheme.secondaryText)
+            Spacer()
+            MoneyText(
+                minor: store.displayUSD ? usdFromINR(minor) : minor,
+                currency: store.displayUSD ? "USD" : "INR",
+                font: .subheadline
+            )
+        }
+        .frame(minHeight: FinzTheme.minTarget)
+    }
+
+    private var assetMinor: Int64 {
+        liquidMinor + lockedMinor
+    }
+
+    private var liquidMinor: Int64 {
+        (store.netWorth?.banksMinor ?? 0) + (store.netWorth?.cashMinor ?? 0)
+    }
+
+    private var lockedMinor: Int64 {
+        (store.netWorth?.depositsMinor ?? 0)
+            + (store.netWorth?.indianStocksMinor ?? 0)
+            + (store.netWorth?.usStocksInrMinor ?? 0)
     }
 
     private var displayedNetWorth: Int64 {
         let inr = store.netWorth?.netWorthMinor ?? 0
         return store.displayUSD ? usdFromINR(inr) : inr
-    }
-
-    @ViewBuilder
-    private var metricsGrid: some View {
-        let items: [(String, Int64)] = [
-            ("Banks", store.netWorth?.banksMinor ?? 0),
-            ("Cash", store.netWorth?.cashMinor ?? 0),
-            ("Deposits", store.netWorth?.depositsMinor ?? 0),
-            ("Indian stocks", store.netWorth?.indianStocksMinor ?? 0),
-            ("US stocks", store.netWorth?.usStocksInrMinor ?? 0),
-            ("Liabilities", store.netWorth?.liabilitiesMinor ?? 0)
-        ]
-        LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: FinzTheme.spaceM) {
-            ForEach(items, id: \.0) { item in
-                MetricTile(
-                    title: item.0,
-                    minor: store.displayUSD ? usdFromINR(item.1) : item.1,
-                    currency: store.displayUSD ? "USD" : "INR"
-                )
-            }
-        }
     }
 
     @ViewBuilder

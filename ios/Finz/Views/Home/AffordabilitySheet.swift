@@ -24,7 +24,7 @@ struct AffordabilitySheet: View {
                     Button(loading ? "Checking…" : "Check") {
                         Task { await run() }
                     }
-                    .buttonStyle(.borderedProminent)
+                    .finzProminentButton()
                     .frame(maxWidth: .infinity, minHeight: FinzTheme.minTarget)
                     .disabled((MoneyFormat.parseMajorToMinor(digits) ?? 0) <= 0 || loading)
 

@@ -41,10 +41,10 @@ struct QuickAddSheet: View {
                     .frame(maxWidth: .infinity)
                 }
                 .padding(.horizontal, FinzTheme.spaceL)
-                .padding(.top, FinzTheme.spaceM)
+                .padding(.top, FinzTheme.spaceS)
 
                 ScrollView {
-                    VStack(alignment: .leading, spacing: FinzTheme.spaceM) {
+                    VStack(alignment: .leading, spacing: FinzTheme.spaceS) {
                         SectionLabel(title: "Category")
                         ChipWrapLayout(spacing: FinzTheme.spaceS) {
                             ForEach(categories, id: \.self) { item in
@@ -55,14 +55,17 @@ struct QuickAddSheet: View {
                         }
 
                         SectionLabel(title: type == .income ? "Received in" : "Paid from")
-                        ChipWrapLayout(spacing: FinzTheme.spaceS) {
-                            ForEach(store.spendAccounts) { account in
-                                FilterChip(title: account.displayName, selected: accountId == account.id) {
-                                    accountId = account.id
+                        ScrollView(.horizontal, showsIndicators: false) {
+                            HStack(spacing: FinzTheme.spaceS) {
+                                ForEach(store.spendAccounts) { account in
+                                    FilterChip(title: account.displayName, selected: accountId == account.id) {
+                                        accountId = account.id
+                                    }
+                                    .accessibilityLabel(account.displayName)
                                 }
-                                .accessibilityLabel(account.displayName)
                             }
                         }
+                        .scrollBounceBehavior(.basedOnSize, axes: .horizontal)
 
                         TextField("Optional note", text: $note)
                             .textFieldStyle(.roundedBorder)
@@ -75,12 +78,18 @@ struct QuickAddSheet: View {
                     }
                     .padding(.horizontal, FinzTheme.spaceL)
                     .padding(.top, FinzTheme.spaceM)
-                    .padding(.bottom, FinzTheme.spaceS)
+                    .padding(.bottom, FinzTheme.spaceXL)
                 }
-
-                AmountKeypad(digits: $digits)
-                    .padding(.horizontal, FinzTheme.spaceL)
-                    .padding(.bottom, FinzTheme.spaceM)
+                .safeAreaInset(edge: .bottom, spacing: FinzTheme.spaceL) {
+                    VStack(spacing: FinzTheme.spaceS) {
+                        Divider()
+                        AmountKeypad(digits: $digits)
+                            .padding(.horizontal, FinzTheme.spaceL)
+                            .padding(.bottom, FinzTheme.spaceS)
+                    }
+                    .padding(.top, FinzTheme.spaceS)
+                    .background(FinzTheme.canvas)
+                }
             }
             .background(FinzTheme.canvas.ignoresSafeArea())
             .navigationTitle(existing == nil ? "Add spend" : "Edit spend")

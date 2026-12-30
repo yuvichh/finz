@@ -57,6 +57,13 @@ enum FinzTheme {
             ? UIColor(red: 0.05, green: 0.10, blue: 0.10, alpha: 1)
             : UIColor.white
     })
+    /// Filled controls. Dark mode uses a deeper teal so white labels meet WCAG AA.
+    static let accentFill = Color(uiColor: UIColor { trait in
+        trait.userInterfaceStyle == .dark
+            ? UIColor(red: 0.055, green: 0.420, blue: 0.400, alpha: 1)
+            : UIColor(red: 0.07, green: 0.45, blue: 0.43, alpha: 1)
+    })
+    static let onAccentFill = Color.white
 
     static let spaceXS: CGFloat = 4
     static let spaceS: CGFloat = 8
@@ -225,7 +232,7 @@ struct FilterChip: View {
                 .lineLimit(2)
                 .multilineTextAlignment(.center)
                 .padding(.horizontal, 12)
-                .padding(.vertical, 6)
+                .padding(.vertical, 8)
                 .frame(minHeight: FinzTheme.minTarget)
                 .background(selected ? FinzTheme.accent : FinzTheme.surfaceRaised, in: Capsule())
                 .foregroundStyle(selected ? FinzTheme.onAccent : FinzTheme.primaryText)
@@ -391,18 +398,14 @@ struct FinzScreenBackground: ViewModifier {
     }
 }
 
-struct PhoneTabClearance: ViewModifier {
-    @Environment(\.horizontalSizeClass) private var sizeClass
-
-    func body(content: Content) -> some View {
-        content
-            .contentMargins(.bottom, sizeClass == .regular ? FinzTheme.spaceL : FinzTheme.spaceXL, for: .scrollContent)
-    }
-}
-
 extension View {
     func finzScreen() -> some View {
         modifier(FinzScreenBackground())
-            .modifier(PhoneTabClearance())
+    }
+
+    func finzProminentButton() -> some View {
+        self
+            .buttonStyle(.borderedProminent)
+            .tint(FinzTheme.accentFill)
     }
 }

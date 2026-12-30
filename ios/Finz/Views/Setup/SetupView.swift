@@ -39,7 +39,7 @@ struct SetupView: View {
                             Button("Save and continue") {
                                 Task { await save() }
                             }
-                            .buttonStyle(.borderedProminent)
+                            .finzProminentButton()
                             .disabled(store.apiToken.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                             .frame(minHeight: FinzTheme.minTarget)
                             if !result.isEmpty {

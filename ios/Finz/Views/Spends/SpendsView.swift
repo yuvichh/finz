@@ -40,7 +40,8 @@ struct SpendsView: View {
             }
             .listStyle(.insetGrouped)
             .scrollContentBackground(.hidden)
-            .contentMargins(.top, FinzTheme.spaceS, for: .scrollContent)
+            .contentMargins(.top, 0, for: .scrollContent)
+            .listSectionSpacing(FinzTheme.spaceS)
         }
         .finzScreen()
         .searchable(text: $store.searchText, placement: .navigationBarDrawer(displayMode: .always), prompt: "Search spends")
@@ -102,10 +103,11 @@ struct SpendsView: View {
             .accessibilityLabel("Next month")
         }
         .padding(.horizontal, FinzTheme.spaceL)
+        .padding(.vertical, 0)
     }
 
     private var filterBar: some View {
-        VStack(alignment: .leading, spacing: FinzTheme.spaceS) {
+        VStack(alignment: .leading, spacing: FinzTheme.spaceXS) {
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(spacing: FinzTheme.spaceS) {
                     FilterChip(title: "All", selected: store.typeFilter == nil) { store.typeFilter = nil }
@@ -116,8 +118,8 @@ struct SpendsView: View {
                     }
                 }
                 .padding(.horizontal, FinzTheme.spaceL)
-                .padding(.trailing, FinzTheme.spaceXL)
             }
+            .scrollBounceBehavior(.basedOnSize, axes: .horizontal)
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(spacing: FinzTheme.spaceS) {
                     FilterChip(title: "All categories", selected: store.categoryFilter == nil) { store.categoryFilter = nil }
@@ -128,9 +130,8 @@ struct SpendsView: View {
                     }
                 }
                 .padding(.horizontal, FinzTheme.spaceL)
-                .padding(.trailing, FinzTheme.spaceXL)
             }
+            .scrollBounceBehavior(.basedOnSize, axes: .horizontal)
         }
-        .padding(.bottom, FinzTheme.spaceS)
     }
 }

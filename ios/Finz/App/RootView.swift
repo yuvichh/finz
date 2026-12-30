@@ -34,8 +34,8 @@ enum AppSection: String, CaseIterable, Identifiable, Hashable {
 struct RootView: View {
     @EnvironmentObject private var store: FinzStore
     @Environment(\.horizontalSizeClass) private var sizeClass
-    @Environment(\.dynamicTypeSize) private var typeSize
-    @State private var section: AppSection? = .home
+    @State private var section: AppSection = .home
+    @State private var padSection: AppSection? = .home
     @State private var showQuickAdd = false
     @State private var editing: Transaction?
 
@@ -62,73 +62,29 @@ struct RootView: View {
         }
     }
 
-    private var tabBarHeight: CGFloat {
-        typeSize.isAccessibilitySize ? 64 : 78
-    }
-
     private var phoneLayout: some View {
-        GeometryReader { geo in
-            VStack(spacing: 0) {
-                NavigationStack {
-                    sectionView(section ?? .home)
-                        .navigationTitle((section ?? .home).title)
-                        .toolbar { toolbarItems(for: section ?? .home) }
-                }
-                .id(section ?? .home)
-                .frame(width: geo.size.width, height: max(0, geo.size.height - tabBarHeight - geo.safeAreaInsets.bottom))
-                .clipped()
-                phoneTabBar
-                    .frame(height: tabBarHeight)
-                    .padding(.bottom, geo.safeAreaInsets.bottom)
-                    .background(FinzTheme.surface)
-            }
-            .frame(width: geo.size.width, height: geo.size.height, alignment: .top)
-        }
-        .ignoresSafeArea(edges: .bottom)
-    }
-
-    private var phoneTabBar: some View {
-        HStack(spacing: 0) {
+        TabView(selection: $section) {
             ForEach(AppSection.allCases) { item in
-                Button {
-                    section = item
-                } label: {
-                    VStack(spacing: 4) {
-                        Image(systemName: item.icon)
-                            .font(typeSize.isAccessibilitySize ? .title3.weight(.semibold) : .body.weight(.semibold))
-                        if !typeSize.isAccessibilitySize {
-                            Text(item.title)
-                                .font(.caption2.weight(.medium))
-                                .lineLimit(1)
-                                .minimumScaleFactor(0.8)
-                        }
-                    }
-                    .foregroundStyle((section ?? .home) == item ? FinzTheme.accent : FinzTheme.secondaryText)
-                    .frame(maxWidth: .infinity, minHeight: FinzTheme.minTarget)
-                    .contentShape(Rectangle())
+                NavigationStack {
+                    sectionView(item)
+                        .navigationTitle(item.title)
+                        .toolbar { toolbarItems(for: item) }
                 }
-                .buttonStyle(.plain)
-                .accessibilityLabel(item.title)
-                .accessibilityAddTraits((section ?? .home) == item ? .isSelected : [])
+                .tabItem {
+                    Label(item.title, systemImage: item.icon)
+                }
+                .tag(item)
             }
-        }
-        .padding(.horizontal, FinzTheme.spaceS)
-        .padding(.top, FinzTheme.spaceS)
-        .padding(.bottom, FinzTheme.spaceXS)
-        .background(FinzTheme.surface)
-        .overlay(alignment: .top) {
-            Rectangle()
-                .fill(FinzTheme.hairline)
-                .frame(height: 1)
         }
     }
 
     private var padLayout: some View {
         NavigationSplitView {
-            List(AppSection.allCases, selection: $section) { item in
+            List(AppSection.allCases, selection: $padSection) { item in
                 Label(item.title, systemImage: item.icon)
                     .tag(item)
             }
+            .tint(FinzTheme.accentFill)
             .navigationTitle("Finz")
             .safeAreaInset(edge: .bottom) {
                 VStack(alignment: .leading, spacing: FinzTheme.spaceXS) {
@@ -151,11 +107,11 @@ struct RootView: View {
             }
         } detail: {
             NavigationStack {
-                sectionView(section ?? .home)
-                    .navigationTitle((section ?? .home).title)
-                    .toolbar { toolbarItems(for: section ?? .home) }
+                sectionView(padSection ?? .home)
+                    .navigationTitle((padSection ?? .home).title)
+                    .toolbar { toolbarItems(for: padSection ?? .home) }
             }
-            .id(section ?? .home)
+            .id(padSection ?? .home)
         }
         .navigationSplitViewStyle(.balanced)
     }
