@@ -113,9 +113,6 @@ func (s *Service) Refresh(ctx context.Context) (RefreshResult, error) {
 	seen := map[string]bool{}
 	for _, h := range holdings {
 		key := YahooSymbol(h.Symbol, h.Market)
-		if seen[key] {
-			// still apply cached/latest to this holding below
-		}
 		seen[key] = true
 		q, err := s.liveQuote(ctx, h)
 		if err != nil {
@@ -225,7 +222,7 @@ func (p *PublicProvider) Quote(ctx context.Context, symbol, market, currency str
 	if err != nil {
 		return Quote{}, err
 	}
-	defer resp.Body.Close()
+	defer func() { _ = resp.Body.Close() }()
 	body, err := io.ReadAll(io.LimitReader(resp.Body, 2<<20))
 	if err != nil {
 		return Quote{}, err
@@ -283,7 +280,7 @@ func (p *PublicProvider) frankfurter(ctx context.Context) (FXQuote, error) {
 	if err != nil {
 		return FXQuote{}, err
 	}
-	defer resp.Body.Close()
+	defer func() { _ = resp.Body.Close() }()
 	body, err := io.ReadAll(io.LimitReader(resp.Body, 1<<20))
 	if err != nil {
 		return FXQuote{}, err
@@ -314,7 +311,7 @@ func (p *PublicProvider) erapi(ctx context.Context, base string) (FXQuote, error
 	if err != nil {
 		return FXQuote{}, err
 	}
-	defer resp.Body.Close()
+	defer func() { _ = resp.Body.Close() }()
 	body, err := io.ReadAll(io.LimitReader(resp.Body, 1<<20))
 	if err != nil {
 		return FXQuote{}, err

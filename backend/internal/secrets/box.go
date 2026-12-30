@@ -35,12 +35,21 @@ func New(key []byte) (*Box, error) {
 }
 
 func LoadOrCreate(dir string) (*Box, error) {
+	return Load(dir, false)
+}
+
+// Load returns the broker-secret box. When requireEnv is true, FINZ_SECRET_KEY
+// must be set and no key file is created.
+func Load(dir string, requireEnv bool) (*Box, error) {
 	if env := strings.TrimSpace(os.Getenv("FINZ_SECRET_KEY")); env != "" {
 		raw, err := decodeKey(env)
 		if err != nil {
 			return nil, err
 		}
 		return New(raw)
+	}
+	if requireEnv {
+		return nil, fmt.Errorf("FINZ_SECRET_KEY is required")
 	}
 	if dir == "" {
 		dir = "data"

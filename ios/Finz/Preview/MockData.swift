@@ -13,7 +13,7 @@ enum MockData {
         let accounts: [Account] = [
             Account(id: hdfc, name: "HDFC Salary", type: "bank", institution: "HDFC Bank", currency: "INR", balanceMinor: 18_450_000, includeInSafeToSpend: true, notes: "Primary salary account"),
             Account(id: icici, name: "ICICI Savings", type: "bank", institution: "ICICI Bank", currency: "INR", balanceMinor: 6_220_050, includeInSafeToSpend: true),
-            Account(id: cash, name: "Cash wallet", type: "cash", institution: "Cash", currency: "INR", balanceMinor: 340_000, includeInSafeToSpend: true),
+            Account(id: cash, name: "Household cash wallet for weekend spends", type: "cash", institution: "Cash", currency: "INR", balanceMinor: 340_050, includeInSafeToSpend: true),
             Account(id: card, name: "HDFC Millennia", type: "credit_card", institution: "HDFC Bank", currency: "INR", balanceMinor: -1_245_000, includeInSafeToSpend: false, statementDay: 12, dueDay: 2),
             Account(id: zerodha, name: "Zerodha", type: "brokerage", institution: "Zerodha", currency: "INR", balanceMinor: 0, includeInSafeToSpend: false, notes: "Holdings tracked separately")
         ]
@@ -28,15 +28,19 @@ enum MockData {
             Transaction(id: "txn-7", accountId: card, amountMinor: -1_250_00, type: "expense", category: "Shopping", note: "Uniqlo", occurredOn: day(month, 14)),
             Transaction(id: "txn-8", accountId: hdfc, amountMinor: -3_450_00, type: "expense", category: "EMI", note: "Home loan EMI", occurredOn: day(month, 5)),
             Transaction(id: "txn-9", accountId: icici, amountMinor: -560_00, type: "expense", category: "Health", note: "Pharmacy", occurredOn: day(month, 11)),
-            Transaction(id: "txn-10", accountId: hdfc, amountMinor: -220_00, type: "expense", category: "Entertainment", note: "Cinema", occurredOn: today)
+            Transaction(id: "txn-10", accountId: hdfc, amountMinor: -220_00, type: "expense", category: "Entertainment", note: "Cinema", occurredOn: today),
+            Transaction(id: "txn-11", accountId: hdfc, amountMinor: -1_250_75, type: "expense", category: "Food", note: "The extremely long neighbourhood bakery and coffee counter", occurredOn: today),
+            Transaction(id: "txn-12", accountId: icici, amountMinor: 270_00, type: "income", category: "Deposit interest", note: "HDFC FD interest", occurredOn: day(month, 18)),
+            Transaction(id: "txn-13", accountId: icici, amountMinor: 20_000_00, type: "transfer", category: "Deposit principal", note: "HDFC FD principal returned", occurredOn: day(month, 18)),
+            Transaction(id: "txn-14", accountId: hdfc, amountMinor: -100_00, type: "adjustment", category: "Miscellaneous / Unaccounted", note: "Bank check-in correction", occurredOn: day(month, 19))
         ]
 
         let commitments: [Commitment] = [
             Commitment(id: "cmt-rent", name: "Rent", kind: "bill", amountMinor: 2_400_000, dueDay: 3, accountId: hdfc, category: "Rent", active: true, paidThisMonth: true),
             Commitment(id: "cmt-emi", name: "Home loan EMI", kind: "emi", amountMinor: 3_450_00, dueDay: 5, remainingInstallments: 142, accountId: hdfc, category: "EMI", active: true, paidThisMonth: true),
             Commitment(id: "cmt-fiber", name: "Airtel fiber", kind: "bill", amountMinor: 799_00, dueDay: 8, accountId: icici, category: "Utilities", active: true, paidThisMonth: true),
-            Commitment(id: "cmt-sip", name: "Index SIP", kind: "bill", amountMinor: 1_500_000, dueDay: 10, accountId: hdfc, category: "Transfer", active: true, paidThisMonth: false),
-            Commitment(id: "cmt-card", name: "Millennia card bill", kind: "bill", amountMinor: 1_245_000, dueDay: 2, accountId: hdfc, category: "Transfer", active: true, paidThisMonth: false)
+            Commitment(id: "cmt-sip", name: "Index SIP", kind: "bill", amountMinor: 1_500_000, dueDay: 30, accountId: hdfc, category: "Transfer", active: true, paidThisMonth: false),
+            Commitment(id: "cmt-card", name: "Millennia card bill for the long statement cycle", kind: "bill", amountMinor: 1_245_000, dueDay: 31, accountId: hdfc, category: "Transfer", active: true, paidThisMonth: false)
         ]
 
         let goals: [SavingsGoal] = [
@@ -50,10 +54,10 @@ enum MockData {
         ]
 
         let holdings: [Holding] = [
-            Holding(id: "h-nifty", broker: "zerodha", symbol: "NIFTYBEES", market: "IN", quantity: 120, avgBuyPriceMinor: 24_850, currency: "INR", latestPriceMinor: 26_140, marketValueMinor: 3_136_800, marketValueInrMinor: 3_136_800),
-            Holding(id: "h-infy", broker: "zerodha", symbol: "INFY", market: "IN", quantity: 40, avgBuyPriceMinor: 148_500, currency: "INR", latestPriceMinor: 162_200, marketValueMinor: 6_488_000, marketValueInrMinor: 6_488_000),
-            Holding(id: "h-ppfas", broker: "indmoney", symbol: "PPFAS", market: "IN", quantity: 85.42, avgBuyPriceMinor: 7_820, currency: "INR", latestPriceMinor: 8_410, marketValueMinor: 718_382, marketValueInrMinor: 718_382),
-            Holding(id: "h-voo", broker: "vested", symbol: "VOO", market: "US", quantity: 6.5, avgBuyPriceMinor: 48_200, currency: "USD", latestPriceMinor: 52_450, marketValueMinor: 340_925, marketValueInrMinor: 28_467_238)
+            Holding(id: "h-nifty", broker: "zerodha", symbol: "NIFTYBEES", market: "IN", quantity: 120, avgBuyPriceMinor: 24_850, currency: "INR", latestPriceMinor: 26_140, marketValueMinor: 3_136_800, marketValueInrMinor: 3_136_800, costBasisMinor: 2_982_000, pnlMinor: 154_800, pnlInrMinor: 154_800),
+            Holding(id: "h-infy", broker: "zerodha", symbol: "INFY", market: "IN", quantity: 40, avgBuyPriceMinor: 148_500, currency: "INR", latestPriceMinor: 162_200, marketValueMinor: 6_488_000, marketValueInrMinor: 6_488_000, costBasisMinor: 5_940_000, pnlMinor: 548_000, pnlInrMinor: 548_000),
+            Holding(id: "h-ppfas", broker: "indmoney", symbol: "PPFAS", market: "IN", quantity: 85.42, avgBuyPriceMinor: 7_820, currency: "INR", latestPriceMinor: 8_410, marketValueMinor: 718_382, marketValueInrMinor: 718_382, costBasisMinor: 667_984, pnlMinor: 50_398, pnlInrMinor: 50_398),
+            Holding(id: "h-voo", broker: "vested", symbol: "VOO", market: "US", quantity: 6.5, avgBuyPriceMinor: 48_200, currency: "USD", latestPriceMinor: 52_450, marketValueMinor: 340_925, marketValueInrMinor: 28_467_238, costBasisMinor: 313_300, pnlMinor: 27_625, pnlInrMinor: 2_306_688)
         ]
 
         return MockSnapshot(
@@ -104,10 +108,7 @@ final class MockEngine {
             .filter { ($0.includeInSafeToSpend ?? false) && ($0.accountType == .bank || $0.accountType == .cash) }
             .reduce(Int64(0)) { $0 + ($1.balanceMinor ?? 0) }
         let floor = snapshot.floor.currentFloorMinor ?? 0
-        let unpaid = snapshot.commitments
-            .filter { ($0.active ?? true) && !($0.paidThisMonth ?? false) }
-            .reduce(Int64(0)) { $0 + ($1.amountMinor ?? 0) }
-        let sts = liquid - floor - unpaid
+        let sts = liquid - floor
         let payday = snapshot.settings.paydayDay ?? 1
         let runway = paydayRunway(paydayDay: payday, safeToSpend: sts)
         let month = IST.monthString()
@@ -115,7 +116,10 @@ final class MockEngine {
         let income = monthTx.filter { $0.txnType == .income }.reduce(Int64(0)) { $0 + abs($1.amountMinor ?? 0) }
         let expense = monthTx.filter { $0.txnType == .expense }.reduce(Int64(0)) { $0 + abs($1.amountMinor ?? 0) }
         let recent = snapshot.transactions.sorted { ($0.occurredOn ?? "") > ($1.occurredOn ?? "") }.prefix(8)
-        let dues = snapshot.commitments.filter { $0.active ?? true }.map {
+        let todayDay = IST.calendar.component(.day, from: Date())
+        let dues = snapshot.commitments.filter {
+            ($0.active ?? true) && !($0.paidThisMonth ?? false) && ($0.dueDay ?? 1) >= todayDay
+        }.map {
             UpcomingDue(id: $0.id, name: $0.name, kind: $0.kind, amountMinor: $0.amountMinor, dueDay: $0.dueDay, paid: $0.paidThisMonth)
         }
         return Dashboard(
@@ -150,15 +154,7 @@ final class MockEngine {
             usStocksInrMinor: us,
             liabilitiesMinor: liabilities,
             totalAssetsMinor: assets,
-            netWorthMinor: assets - liabilities,
-            breakdown: [
-                "banks": banks,
-                "cash": cash,
-                "deposits": deposits,
-                "indian_stocks": indian,
-                "us_stocks_inr": us,
-                "liabilities": liabilities
-            ]
+            netWorthMinor: assets - liabilities
         )
     }
 
@@ -173,13 +169,14 @@ final class MockEngine {
             let logged = snapshot.transactions.filter { $0.accountId == account.id }
             let spend = logged.filter { $0.txnType == .expense }.reduce(Int64(0)) { $0 + abs($1.amountMinor ?? 0) }
             let income = logged.filter { $0.txnType == .income }.reduce(Int64(0)) { $0 + abs($1.amountMinor ?? 0) }
-            let unaccounted = drop - spend + income
+            let net = logged.reduce(Int64(0)) { $0 + $1.signedAmount }
+            let unaccounted = (reported - previous) - net
             total += unaccounted
             let suggestion: SuggestedAdjustment? = unaccounted == 0 ? nil : SuggestedAdjustment(
-                amountMinor: -abs(unaccounted),
-                type: unaccounted > 0 ? "expense" : "income",
+                amountMinor: unaccounted,
+                type: "adjustment",
                 category: "Miscellaneous / Unaccounted",
-                note: "Bank check-in adjustment"
+                note: "Bank check-in miscellaneous / unaccounted"
             )
             rows.append(
                 CheckinAccountPreview(
@@ -259,6 +256,47 @@ final class MockEngine {
         )
     }
 
+    func closeDeposit(_ id: String, creditAccountId: String?) {
+        guard let idx = snapshot.deposits.firstIndex(where: { $0.id == id }) else { return }
+        var deposit = snapshot.deposits[idx]
+        if deposit.isClosed { return }
+        let value = deposit.accruedValueMinor ?? deposit.principalMinor ?? 0
+        deposit.status = "closed"
+        deposit.closedOn = IST.todayString()
+        deposit.closedValueMinor = value
+        snapshot.deposits[idx] = deposit
+        guard let accountId = creditAccountId, !accountId.isEmpty, value != 0 else { return }
+        var principal = deposit.principalMinor ?? 0
+        if deposit.depositType == .rd, principal <= 0 {
+            principal = (deposit.monthlyInstallmentMinor ?? 0) * 12
+        }
+        if principal < 0 { principal = 0 }
+        if principal > value { principal = value }
+        let interest = value - principal
+        if principal > 0 {
+            _ = applyTransaction(TransactionWrite(
+                accountId: accountId,
+                amountMinor: principal,
+                type: "transfer",
+                category: "Deposit principal",
+                note: "\(deposit.institution ?? "Deposit") \(deposit.depositType.label) closed",
+                occurredOn: IST.todayString(),
+                clientId: "deposit-close-\(deposit.id)"
+            ))
+        }
+        if interest > 0 {
+            _ = applyTransaction(TransactionWrite(
+                accountId: accountId,
+                amountMinor: interest,
+                type: "income",
+                category: "Deposit interest",
+                note: "\(deposit.institution ?? "Deposit") interest",
+                occurredOn: IST.todayString(),
+                clientId: "deposit-interest-\(deposit.id)"
+            ))
+        }
+    }
+
     func applyTransaction(_ write: TransactionWrite, existingId: String? = nil) -> Transaction {
         let signed: Int64
         switch TransactionType(rawValue: write.type) ?? .expense {
@@ -309,7 +347,7 @@ final class MockEngine {
 
     private func paydayRunway(paydayDay: Int, safeToSpend: Int64) -> PaydayRunway {
         let cal = IST.calendar
-        let now = Date()
+        let now = cal.startOfDay(for: Date())
         let comps = cal.dateComponents([.year, .month, .day], from: now)
         let year = comps.year ?? 2026
         let month = comps.month ?? 12
@@ -320,7 +358,7 @@ final class MockEngine {
         if day >= clamped {
             next = cal.date(byAdding: .month, value: 1, to: next) ?? next
         }
-        let days = max(cal.dateComponents([.day], from: cal.startOfDay(for: now), to: next).day ?? 1, 1)
+        let days = max(cal.dateComponents([.day], from: now, to: next).day ?? 1, 1)
         return PaydayRunway(
             daysRemaining: days,
             perDayMinor: safeToSpend / Int64(days),

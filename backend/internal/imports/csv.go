@@ -283,9 +283,7 @@ func parseAmount(s string) (int64, bool) {
 		neg = true
 		s = strings.TrimPrefix(s, "-")
 	}
-	if strings.HasPrefix(s, "+") {
-		s = strings.TrimPrefix(s, "+")
-	}
+	s = strings.TrimPrefix(s, "+")
 	f, err := strconv.ParseFloat(s, 64)
 	if err != nil {
 		return 0, false

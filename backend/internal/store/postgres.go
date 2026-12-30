@@ -10,6 +10,7 @@ import (
 	"finz/internal/models"
 	"finz/internal/secrets"
 
+	"github.com/jackc/pgx/v5/pgtype"
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/jackc/pgx/v5/stdlib"
 )
@@ -20,7 +21,7 @@ type Postgres struct {
 	box  *secrets.Box
 }
 
-func OpenPostgres(ctx context.Context, databaseURL, secretDir string) (*Postgres, error) {
+func OpenPostgres(ctx context.Context, databaseURL, secretDir string, requireEnvSecret bool) (*Postgres, error) {
 	cfg, err := pgxpool.ParseConfig(databaseURL)
 	if err != nil {
 		return nil, err
@@ -43,7 +44,7 @@ func OpenPostgres(ctx context.Context, databaseURL, secretDir string) (*Postgres
 		return nil, err
 	}
 	_ = sqlDB.Close()
-	box, err := secrets.LoadOrCreate(secretDir)
+	box, err := secrets.Load(secretDir, requireEnvSecret)
 	if err != nil {
 		pool.Close()
 		return nil, err
@@ -54,6 +55,10 @@ func OpenPostgres(ctx context.Context, databaseURL, secretDir string) (*Postgres
 func (s *Postgres) Close() error {
 	s.pool.Close()
 	return nil
+}
+
+func (s *Postgres) Ping(ctx context.Context) error {
+	return s.pool.Ping(ctx)
 }
 
 func (s *Postgres) GetSettings(ctx context.Context) (models.Settings, error) {
@@ -142,10 +147,10 @@ func (s *Postgres) SetAccountBalance(ctx context.Context, id string, balance int
 	return s.q.SetAccountBalance(ctx, db.SetAccountBalanceParams{ID: id, BalanceMinor: balance, UpdatedAt: now()})
 }
 
-func txnFromRow(id, accountID string, amount int64, typ, category, note string, occurredOn, createdAt, updatedAt time.Time) models.Transaction {
+func txnFromRow(id, accountID string, amount int64, typ, category, note string, occurredOn, createdAt, updatedAt time.Time, clientID *string) models.Transaction {
 	return models.Transaction{
 		ID: id, AccountID: accountID, AmountMinor: amount, Type: models.TxnType(typ), Category: category, Note: note,
-		OccurredOn: formatDate(occurredOn), CreatedAt: formatTime(createdAt), UpdatedAt: formatTime(updatedAt),
+		OccurredOn: formatDate(occurredOn), ClientID: strVal(clientID), CreatedAt: formatTime(createdAt), UpdatedAt: formatTime(updatedAt),
 	}
 }
 
@@ -164,7 +169,7 @@ func (s *Postgres) ListTransactions(ctx context.Context, f models.TransactionFil
 	}
 	out := make([]models.Transaction, 0, len(rows))
 	for _, r := range rows {
-		out = append(out, txnFromRow(r.ID, r.AccountID, r.AmountMinor, r.Type, r.Category, r.Note, r.OccurredOn, r.CreatedAt, r.UpdatedAt))
+		out = append(out, txnFromRow(r.ID, r.AccountID, r.AmountMinor, r.Type, r.Category, r.Note, r.OccurredOn, r.CreatedAt, r.UpdatedAt, r.ClientID))
 	}
 	return out, nil
 }
@@ -174,7 +179,15 @@ func (s *Postgres) GetTransaction(ctx context.Context, id string) (models.Transa
 	if err != nil {
 		return models.Transaction{}, err
 	}
-	return txnFromRow(r.ID, r.AccountID, r.AmountMinor, r.Type, r.Category, r.Note, r.OccurredOn, r.CreatedAt, r.UpdatedAt), nil
+	return txnFromRow(r.ID, r.AccountID, r.AmountMinor, r.Type, r.Category, r.Note, r.OccurredOn, r.CreatedAt, r.UpdatedAt, r.ClientID), nil
+}
+
+func (s *Postgres) GetTransactionByClientID(ctx context.Context, clientID string) (models.Transaction, error) {
+	r, err := s.q.GetTransactionByClientID(ctx, strPtr(clientID))
+	if err != nil {
+		return models.Transaction{}, err
+	}
+	return txnFromRow(r.ID, r.AccountID, r.AmountMinor, r.Type, r.Category, r.Note, r.OccurredOn, r.CreatedAt, r.UpdatedAt, r.ClientID), nil
 }
 
 func (s *Postgres) CreateTransaction(ctx context.Context, t models.Transaction) (models.Transaction, error) {
@@ -188,12 +201,12 @@ func (s *Postgres) CreateTransaction(ctx context.Context, t models.Transaction) 
 	ts := now()
 	r, err := s.q.CreateTransaction(ctx, db.CreateTransactionParams{
 		ID: t.ID, AccountID: t.AccountID, AmountMinor: t.AmountMinor, Type: string(t.Type), Category: t.Category, Note: t.Note,
-		OccurredOn: occurred, CreatedAt: ts, UpdatedAt: ts,
+		OccurredOn: occurred, CreatedAt: ts, UpdatedAt: ts, ClientID: strPtr(t.ClientID),
 	})
 	if err != nil {
 		return t, err
 	}
-	return txnFromRow(r.ID, r.AccountID, r.AmountMinor, r.Type, r.Category, r.Note, r.OccurredOn, r.CreatedAt, r.UpdatedAt), nil
+	return txnFromRow(r.ID, r.AccountID, r.AmountMinor, r.Type, r.Category, r.Note, r.OccurredOn, r.CreatedAt, r.UpdatedAt, r.ClientID), nil
 }
 
 func (s *Postgres) UpdateTransaction(ctx context.Context, t models.Transaction) (models.Transaction, error) {
@@ -208,7 +221,7 @@ func (s *Postgres) UpdateTransaction(ctx context.Context, t models.Transaction) 
 	if err != nil {
 		return t, err
 	}
-	return txnFromRow(r.ID, r.AccountID, r.AmountMinor, r.Type, r.Category, r.Note, r.OccurredOn, r.CreatedAt, r.UpdatedAt), nil
+	return txnFromRow(r.ID, r.AccountID, r.AmountMinor, r.Type, r.Category, r.Note, r.OccurredOn, r.CreatedAt, r.UpdatedAt, r.ClientID), nil
 }
 
 func (s *Postgres) DeleteTransaction(ctx context.Context, id string) error {
@@ -228,10 +241,15 @@ func (s *Postgres) SumTransactionsSince(ctx context.Context, accountID, sinceDat
 		}
 		for _, r := range rows {
 			net += r.AmountMinor
-			if r.AmountMinor < 0 {
-				spend += -r.AmountMinor
-			} else if r.AmountMinor > 0 {
-				income += r.AmountMinor
+			switch models.TxnType(r.Type) {
+			case models.TxnExpense:
+				if r.AmountMinor < 0 {
+					spend += -r.AmountMinor
+				}
+			case models.TxnIncome:
+				if r.AmountMinor > 0 {
+					income += r.AmountMinor
+				}
 			}
 		}
 		return spend, income, net, nil
@@ -248,10 +266,15 @@ func (s *Postgres) SumTransactionsSince(ctx context.Context, accountID, sinceDat
 	}
 	for _, r := range rows {
 		net += r.AmountMinor
-		if r.AmountMinor < 0 {
-			spend += -r.AmountMinor
-		} else if r.AmountMinor > 0 {
-			income += r.AmountMinor
+		switch models.TxnType(r.Type) {
+		case models.TxnExpense:
+			if r.AmountMinor < 0 {
+				spend += -r.AmountMinor
+			}
+		case models.TxnIncome:
+			if r.AmountMinor > 0 {
+				income += r.AmountMinor
+			}
 		}
 	}
 	return spend, income, net, nil
@@ -478,15 +501,27 @@ func (s *Postgres) UpdateSavingsGoal(ctx context.Context, g models.SavingsGoal) 
 	return goalFrom(r.ID, r.Name, r.TargetAmountMinor, r.CurrentSavedMinor, formatPgDate(r.TargetDate), formatTime(r.CreatedAt), formatTime(r.UpdatedAt), r.MonthlyContributionMinor), nil
 }
 
+func (s *Postgres) ContributeSavingsGoal(ctx context.Context, id string, amountMinor int64) (models.SavingsGoal, error) {
+	r, err := s.q.ContributeSavingsGoal(ctx, db.ContributeSavingsGoalParams{ID: id, CurrentSavedMinor: amountMinor, UpdatedAt: now()})
+	if err != nil {
+		return models.SavingsGoal{}, err
+	}
+	return goalFrom(r.ID, r.Name, r.TargetAmountMinor, r.CurrentSavedMinor, formatPgDate(r.TargetDate), formatTime(r.CreatedAt), formatTime(r.UpdatedAt), r.MonthlyContributionMinor), nil
+}
+
 func (s *Postgres) DeleteSavingsGoal(ctx context.Context, id string) error {
 	return s.q.DeleteSavingsGoal(ctx, id)
 }
 
-func depositFrom(id, institution, typ string, principal, monthly int64, rate, compounding int32, start, maturity time.Time, currency string, createdAt, updatedAt time.Time) models.Deposit {
+func depositFrom(id, institution, typ string, principal, monthly int64, rate, compounding int32, start, maturity time.Time, currency, status string, closedOn pgtype.Date, closedValue *int64, createdAt, updatedAt time.Time) models.Deposit {
+	if status == "" {
+		status = "open"
+	}
 	return models.Deposit{
 		ID: id, Institution: institution, Type: models.DepositType(typ), PrincipalMinor: principal, MonthlyInstallmentMinor: monthly,
 		AnnualRateBps: int(rate), CompoundingPerYear: int(compounding), StartDate: formatDate(start), MaturityDate: formatDate(maturity),
-		Currency: currency, CreatedAt: formatTime(createdAt), UpdatedAt: formatTime(updatedAt),
+		Currency: currency, Status: status, ClosedOn: formatPgDate(closedOn), ClosedValueMinor: closedValue,
+		CreatedAt: formatTime(createdAt), UpdatedAt: formatTime(updatedAt),
 	}
 }
 
@@ -497,7 +532,7 @@ func (s *Postgres) ListDeposits(ctx context.Context) ([]models.Deposit, error) {
 	}
 	out := make([]models.Deposit, 0, len(rows))
 	for _, r := range rows {
-		out = append(out, depositFrom(r.ID, r.Institution, r.Type, r.PrincipalMinor, r.MonthlyInstallmentMinor, r.AnnualRateBps, r.CompoundingPerYear, r.StartDate, r.MaturityDate, r.Currency, r.CreatedAt, r.UpdatedAt))
+		out = append(out, depositFrom(r.ID, r.Institution, r.Type, r.PrincipalMinor, r.MonthlyInstallmentMinor, r.AnnualRateBps, r.CompoundingPerYear, r.StartDate, r.MaturityDate, r.Currency, r.Status, r.ClosedOn, r.ClosedValueMinor, r.CreatedAt, r.UpdatedAt))
 	}
 	return out, nil
 }
@@ -507,7 +542,7 @@ func (s *Postgres) GetDeposit(ctx context.Context, id string) (models.Deposit, e
 	if err != nil {
 		return models.Deposit{}, err
 	}
-	return depositFrom(r.ID, r.Institution, r.Type, r.PrincipalMinor, r.MonthlyInstallmentMinor, r.AnnualRateBps, r.CompoundingPerYear, r.StartDate, r.MaturityDate, r.Currency, r.CreatedAt, r.UpdatedAt), nil
+	return depositFrom(r.ID, r.Institution, r.Type, r.PrincipalMinor, r.MonthlyInstallmentMinor, r.AnnualRateBps, r.CompoundingPerYear, r.StartDate, r.MaturityDate, r.Currency, r.Status, r.ClosedOn, r.ClosedValueMinor, r.CreatedAt, r.UpdatedAt), nil
 }
 
 func (s *Postgres) CreateDeposit(ctx context.Context, d models.Deposit) (models.Deposit, error) {
@@ -519,6 +554,9 @@ func (s *Postgres) CreateDeposit(ctx context.Context, d models.Deposit) (models.
 	}
 	if d.CompoundingPerYear == 0 {
 		d.CompoundingPerYear = 4
+	}
+	if d.Status == "" {
+		d.Status = "open"
 	}
 	start, err := parseDate(d.StartDate)
 	if err != nil {
@@ -532,15 +570,19 @@ func (s *Postgres) CreateDeposit(ctx context.Context, d models.Deposit) (models.
 	r, err := s.q.CreateDeposit(ctx, db.CreateDepositParams{
 		ID: d.ID, Institution: d.Institution, Type: string(d.Type), PrincipalMinor: d.PrincipalMinor, MonthlyInstallmentMinor: d.MonthlyInstallmentMinor,
 		AnnualRateBps: int32(d.AnnualRateBps), CompoundingPerYear: int32(d.CompoundingPerYear), StartDate: start, MaturityDate: maturity, Currency: d.Currency,
+		Status: d.Status, ClosedOn: dateOrNil(d.ClosedOn), ClosedValueMinor: d.ClosedValueMinor,
 		CreatedAt: ts, UpdatedAt: ts,
 	})
 	if err != nil {
 		return d, err
 	}
-	return depositFrom(r.ID, r.Institution, r.Type, r.PrincipalMinor, r.MonthlyInstallmentMinor, r.AnnualRateBps, r.CompoundingPerYear, r.StartDate, r.MaturityDate, r.Currency, r.CreatedAt, r.UpdatedAt), nil
+	return depositFrom(r.ID, r.Institution, r.Type, r.PrincipalMinor, r.MonthlyInstallmentMinor, r.AnnualRateBps, r.CompoundingPerYear, r.StartDate, r.MaturityDate, r.Currency, r.Status, r.ClosedOn, r.ClosedValueMinor, r.CreatedAt, r.UpdatedAt), nil
 }
 
 func (s *Postgres) UpdateDeposit(ctx context.Context, d models.Deposit) (models.Deposit, error) {
+	if d.Status == "" {
+		d.Status = "open"
+	}
 	start, err := parseDate(d.StartDate)
 	if err != nil {
 		return d, err
@@ -551,12 +593,13 @@ func (s *Postgres) UpdateDeposit(ctx context.Context, d models.Deposit) (models.
 	}
 	r, err := s.q.UpdateDeposit(ctx, db.UpdateDepositParams{
 		ID: d.ID, Institution: d.Institution, Type: string(d.Type), PrincipalMinor: d.PrincipalMinor, MonthlyInstallmentMinor: d.MonthlyInstallmentMinor,
-		AnnualRateBps: int32(d.AnnualRateBps), CompoundingPerYear: int32(d.CompoundingPerYear), StartDate: start, MaturityDate: maturity, Currency: d.Currency, UpdatedAt: now(),
+		AnnualRateBps: int32(d.AnnualRateBps), CompoundingPerYear: int32(d.CompoundingPerYear), StartDate: start, MaturityDate: maturity, Currency: d.Currency,
+		Status: d.Status, ClosedOn: dateOrNil(d.ClosedOn), ClosedValueMinor: d.ClosedValueMinor, UpdatedAt: now(),
 	})
 	if err != nil {
 		return d, err
 	}
-	return depositFrom(r.ID, r.Institution, r.Type, r.PrincipalMinor, r.MonthlyInstallmentMinor, r.AnnualRateBps, r.CompoundingPerYear, r.StartDate, r.MaturityDate, r.Currency, r.CreatedAt, r.UpdatedAt), nil
+	return depositFrom(r.ID, r.Institution, r.Type, r.PrincipalMinor, r.MonthlyInstallmentMinor, r.AnnualRateBps, r.CompoundingPerYear, r.StartDate, r.MaturityDate, r.Currency, r.Status, r.ClosedOn, r.ClosedValueMinor, r.CreatedAt, r.UpdatedAt), nil
 }
 
 func (s *Postgres) DeleteDeposit(ctx context.Context, id string) error {

@@ -25,13 +25,17 @@ enum AppSection: String, CaseIterable, Identifiable, Hashable {
         case .settings: return "gearshape.fill"
         }
     }
+
+    var showsQuickAdd: Bool {
+        self == .home || self == .spends
+    }
 }
 
 struct RootView: View {
     @EnvironmentObject private var store: FinzStore
     @Environment(\.horizontalSizeClass) private var sizeClass
-    @Environment(\.colorScheme) private var scheme
-    @State private var section: AppSection? = .home
+    @State private var section: AppSection = .home
+    @State private var padSection: AppSection? = .home
     @State private var showQuickAdd = false
     @State private var editing: Transaction?
 
@@ -47,7 +51,7 @@ struct RootView: View {
                 phoneLayout
             }
         }
-        .background(FinzTheme.background(scheme).ignoresSafeArea())
+        .background(FinzTheme.canvas.ignoresSafeArea())
         .sheet(isPresented: $showQuickAdd) {
             QuickAddSheet(existing: nil)
                 .environmentObject(store)
@@ -59,43 +63,43 @@ struct RootView: View {
     }
 
     private var phoneLayout: some View {
-        TabView(selection: phoneSection) {
+        TabView(selection: $section) {
             ForEach(AppSection.allCases) { item in
                 NavigationStack {
                     sectionView(item)
                         .navigationTitle(item.title)
-                        .toolbar { toolbarItems }
+                        .toolbar { toolbarItems(for: item) }
                 }
-                .tabItem { Label(item.title, systemImage: item.icon) }
+                .tabItem {
+                    Label(item.title, systemImage: item.icon)
+                }
                 .tag(item)
-            }
-        }
-        .overlay(alignment: .bottomTrailing) {
-            if (section ?? .home) != .settings {
-                quickAddButton
-                    .padding(.trailing, 20)
-                    .padding(.bottom, 64)
             }
         }
     }
 
     private var padLayout: some View {
         NavigationSplitView {
-            List(AppSection.allCases, selection: $section) { item in
+            List(AppSection.allCases, selection: $padSection) { item in
                 Label(item.title, systemImage: item.icon)
                     .tag(item)
             }
+            .tint(FinzTheme.accentFill)
             .navigationTitle("Finz")
             .safeAreaInset(edge: .bottom) {
-                VStack(alignment: .leading, spacing: 8) {
+                VStack(alignment: .leading, spacing: FinzTheme.spaceXS) {
                     Text("Safe to spend")
                         .font(.caption)
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(FinzTheme.secondaryText)
                     MoneyText(minor: store.dashboard?.safeToSpendMinor ?? 0, font: .title3)
                     if store.usingMock {
-                        Text("Mock preview")
-                            .font(.caption2)
-                            .foregroundStyle(FinzTheme.saffron)
+                        Text("Demo data")
+                            .font(.caption)
+                            .foregroundStyle(FinzTheme.warning)
+                    } else if store.showingCachedData {
+                        Text("Last synced data")
+                            .font(.caption)
+                            .foregroundStyle(FinzTheme.warning)
                     }
                 }
                 .padding()
@@ -103,21 +107,25 @@ struct RootView: View {
             }
         } detail: {
             NavigationStack {
-                sectionView(section ?? .home)
-                    .navigationTitle((section ?? .home).title)
-                    .toolbar { toolbarItems }
+                sectionView(padSection ?? .home)
+                    .navigationTitle((padSection ?? .home).title)
+                    .toolbar { toolbarItems(for: padSection ?? .home) }
             }
+            .id(padSection ?? .home)
         }
         .navigationSplitViewStyle(.balanced)
     }
 
     @ToolbarContentBuilder
-    private var toolbarItems: some ToolbarContent {
-        ToolbarItem(placement: .topBarTrailing) {
-            Button {
-                showQuickAdd = true
-            } label: {
-                Label("Quick Add", systemImage: "plus.circle.fill")
+    private func toolbarItems(for item: AppSection) -> some ToolbarContent {
+        if item.showsQuickAdd {
+            ToolbarItem(placement: .topBarTrailing) {
+                Button {
+                    showQuickAdd = true
+                } label: {
+                    Label("Add spend", systemImage: "plus")
+                }
+                .accessibilityLabel("Add spend")
             }
         }
         ToolbarItem(placement: .topBarLeading) {
@@ -127,32 +135,11 @@ struct RootView: View {
         }
     }
 
-    private var phoneSection: Binding<AppSection> {
-        Binding(
-            get: { section ?? .home },
-            set: { section = $0 }
-        )
-    }
-
-    private var quickAddButton: some View {
-        Button {
-            showQuickAdd = true
-        } label: {
-            Image(systemName: "plus")
-                .font(.title2.weight(.bold))
-                .foregroundStyle(FinzTheme.ink)
-                .frame(width: 58, height: 58)
-                .background(FinzTheme.gold, in: Circle())
-                .shadow(color: FinzTheme.gold.opacity(0.35), radius: 10, y: 4)
-        }
-        .accessibilityLabel("Quick Add")
-    }
-
     @ViewBuilder
     private func sectionView(_ item: AppSection) -> some View {
         switch item {
         case .home:
-            HomeView(onEdit: { editing = $0 }, onQuickAdd: { showQuickAdd = true })
+            HomeView(onEdit: { editing = $0 })
         case .spends:
             SpendsView(onEdit: { editing = $0 })
         case .plan:

@@ -41,6 +41,7 @@ type Transaction struct {
 	Category    string  `json:"category"`
 	Note        string  `json:"note,omitempty"`
 	OccurredOn  string  `json:"occurred_on"`
+	ClientID    string  `json:"client_id,omitempty"`
 	CreatedAt   string  `json:"created_at"`
 	UpdatedAt   string  `json:"updated_at"`
 }
@@ -117,6 +118,9 @@ type Deposit struct {
 	StartDate               string      `json:"start_date"`
 	MaturityDate            string      `json:"maturity_date"`
 	Currency                string      `json:"currency"`
+	Status                  string      `json:"status"`
+	ClosedOn                string      `json:"closed_on,omitempty"`
+	ClosedValueMinor        *int64      `json:"closed_value_minor,omitempty"`
 	AccruedValueMinor       int64       `json:"accrued_value_minor"`
 	MaturityValueMinor      int64       `json:"maturity_value_minor"`
 	CreatedAt               string      `json:"created_at"`

@@ -32,6 +32,8 @@ xcuserdata/
 .env.*
 !.env.example
 *.log
+*.dump
+finz.dump
 
 # mise
 .mise.local.toml

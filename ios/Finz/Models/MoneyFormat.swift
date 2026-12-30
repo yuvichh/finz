@@ -81,7 +81,7 @@ enum MoneyFormat {
         let rupees = absValue / 100
         let paise = absValue % 100
         let grouped = indianGroup(rupees)
-        let body = "₹\(grouped).\(String(format: "%02d", paise))"
+        let body = paise == 0 ? "₹\(grouped)" : "₹\(grouped).\(String(format: "%02d", paise))"
         if signed {
             if minor > 0 { return "+\(body)" }
             if minor < 0 { return "−\(body)" }
@@ -100,7 +100,7 @@ enum MoneyFormat {
         formatter.groupingSeparator = ","
         formatter.usesGroupingSeparator = true
         let grouped = formatter.string(from: NSNumber(value: dollars)) ?? "\(dollars)"
-        let body = "$\(grouped).\(String(format: "%02d", cents))"
+        let body = cents == 0 ? "$\(grouped)" : "$\(grouped).\(String(format: "%02d", cents))"
         if signed {
             if minor > 0 { return "+\(body)" }
             if minor < 0 { return "−\(body)" }

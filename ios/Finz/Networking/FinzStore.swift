@@ -6,8 +6,12 @@ final class FinzStore: ObservableObject {
     @Published var baseURLString: String
     @Published var apiToken: String
     @Published var forceMock: Bool
+    @Published var needsSetup = true
+    @Published var showingCachedData = false
+    @Published var lastSyncedAt: Date?
+    @Published var pendingSpendCount = 0
 
-    @Published var usingMock = true
+    @Published var usingMock = false
     @Published var isLoading = false
     @Published var statusMessage: String?
     @Published var lastError: String?
@@ -37,9 +41,23 @@ final class FinzStore: ObservableObject {
 
     init() {
         baseURLString = defaults.string(forKey: "finz.baseURL") ?? "http://127.0.0.1:8080"
-        apiToken = defaults.string(forKey: "finz.token") ?? ""
+        if let stored = KeychainStore.get(account: "apiToken"), !stored.isEmpty {
+            apiToken = stored
+        } else if let legacy = defaults.string(forKey: "finz.token"), !legacy.isEmpty {
+            apiToken = legacy
+            KeychainStore.set(legacy, account: "apiToken")
+            defaults.removeObject(forKey: "finz.token")
+        } else {
+            apiToken = ""
+        }
         forceMock = defaults.bool(forKey: "finz.forceMock")
-        applyMock()
+        needsSetup = !forceMock && apiToken.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+        pendingSpendCount = PendingSpendQueue.load().count
+        if forceMock {
+            applyMock()
+        } else if let cached = SnapshotCache.load() {
+            applyCache(cached)
+        }
     }
 
     var client: APIClient? {
@@ -65,8 +83,14 @@ final class FinzStore: ObservableObject {
 
     func persistSettings() {
         defaults.set(baseURLString, forKey: "finz.baseURL")
-        defaults.set(apiToken, forKey: "finz.token")
         defaults.set(forceMock, forKey: "finz.forceMock")
+        defaults.removeObject(forKey: "finz.token")
+        let token = apiToken.trimmingCharacters(in: .whitespacesAndNewlines)
+        if token.isEmpty {
+            KeychainStore.delete(account: "apiToken")
+        } else if !KeychainStore.set(token, account: "apiToken") {
+            lastError = "Could not save the API token in the Keychain."
+        }
     }
 
     func accountName(_ id: String?) -> String {
@@ -77,10 +101,36 @@ final class FinzStore: ObservableObject {
         persistSettings()
         if forceMock {
             applyMock()
-            statusMessage = "Offline preview is on. Showing mock data."
+            needsSetup = false
+            statusMessage = "Demo data is on. These figures are samples, not your money."
             return
         }
+        if needsSetup { return }
         await refreshAll()
+    }
+
+    func enableDemo() {
+        forceMock = true
+        needsSetup = false
+        persistSettings()
+        applyMock()
+        statusMessage = "Demo data is on. These figures are samples, not your money."
+    }
+
+    func completeSetup() async -> String {
+        persistSettings()
+        let token = apiToken.trimmingCharacters(in: .whitespacesAndNewlines)
+        if KeychainStore.get(account: "apiToken") != token {
+            return "Could not save the API token in the Keychain."
+        }
+        let message = await testConnection()
+        if message.hasPrefix("Connected") {
+            needsSetup = false
+            forceMock = false
+            persistSettings()
+            await refreshAll()
+        }
+        return message
     }
 
     func refreshAll() async {
@@ -94,12 +144,14 @@ final class FinzStore: ObservableObject {
         }
 
         guard let client else {
-            fallbackToMock("Enter a valid backend URL.")
+            showSyncFailure(APIError.invalidURL)
             return
         }
 
         do {
             try await client.health()
+            _ = try await client.dashboardAuthorized()
+            await flushPendingSpends()
             async let dash = client.dashboard()
             async let acc = client.accounts()
             async let tx = client.transactions(month: selectedMonth, accountId: nil, category: nil, type: nil)
@@ -128,9 +180,12 @@ final class FinzStore: ObservableObject {
             brokerStatus = try? await br
             portfolio = try? await pb
             usingMock = false
-            statusMessage = nil
+            showingCachedData = false
+            lastSyncedAt = Date()
+            statusMessage = pendingSpendCount > 0 ? "\(pendingSpendCount) spend(s) waiting to sync." : nil
+            persistCache()
         } catch {
-            fallbackToMock(error.localizedDescription)
+            showSyncFailure(error)
         }
     }
 
@@ -147,23 +202,66 @@ final class FinzStore: ObservableObject {
         }
     }
 
-    func saveTransaction(_ write: TransactionWrite, existingId: String?) async {
-        if usingMock {
-            _ = mock.applyTransaction(write, existingId: existingId)
-            applyMock()
-            return
+    func saveTransaction(_ write: TransactionWrite, existingId: String?) async -> Bool {
+        var payload = write
+        if existingId == nil, payload.clientId == nil || payload.clientId?.isEmpty == true {
+            payload.clientId = UUID().uuidString
         }
-        guard let client else { return }
+        if existingId != nil {
+            payload.clientId = nil
+        }
+        if usingMock {
+            _ = mock.applyTransaction(payload, existingId: existingId)
+            applyMock()
+            return true
+        }
+        guard let client else {
+            lastError = "Connect to the backend to save a spend."
+            return false
+        }
         do {
             if let existingId {
-                _ = try await client.updateTransaction(id: existingId, write)
+                _ = try await client.updateTransaction(id: existingId, payload)
             } else {
-                _ = try await client.createTransaction(write)
+                _ = try await client.createTransaction(payload)
+            }
+            if let clientId = payload.clientId {
+                PendingSpendQueue.remove(id: clientId)
+                pendingSpendCount = PendingSpendQueue.load().count
             }
             await refreshAll()
+            return true
         } catch {
+            if existingId == nil, isRetryable(error), let clientId = payload.clientId {
+                PendingSpendQueue.enqueue(PendingSpend(id: clientId, write: payload))
+                pendingSpendCount = PendingSpendQueue.load().count
+                lastError = "Could not reach the server. The spend is saved on this device and will retry."
+                statusMessage = lastError
+                return true
+            }
             lastError = error.localizedDescription
+            return false
         }
+    }
+
+    private func flushPendingSpends() async {
+        guard let client, !usingMock else { return }
+        for item in PendingSpendQueue.load() {
+            do {
+                _ = try await client.createTransaction(item.write)
+                PendingSpendQueue.remove(id: item.id)
+            } catch {
+                lastError = error.localizedDescription
+                break
+            }
+        }
+        pendingSpendCount = PendingSpendQueue.load().count
+    }
+
+    private func isRetryable(_ error: Error) -> Bool {
+        if case APIError.transport = error { return true }
+        if case APIError.http(let code, _) = error { return code >= 500 }
+        return false
     }
 
     func deleteTransaction(_ id: String) async {
@@ -183,12 +281,12 @@ final class FinzStore: ObservableObject {
 
     func previewCheckin(_ request: CheckinRequest) async -> CheckinPreview? {
         if usingMock { return mock.previewCheckin(request) }
-        guard let client else { return mock.previewCheckin(request) }
+        guard let client else { return nil }
         do {
             return try await client.previewCheckin(request)
         } catch {
             lastError = error.localizedDescription
-            return mock.previewCheckin(request)
+            return nil
         }
     }
 
@@ -225,12 +323,12 @@ final class FinzStore: ObservableObject {
 
     func checkAffordability(amount: Int64, accountId: String?) async -> AffordabilityResult? {
         if usingMock { return mock.affordability(amount: amount) }
-        guard let client else { return mock.affordability(amount: amount) }
+        guard let client else { return nil }
         do {
             return try await client.affordability(AffordabilityRequest(amountMinor: amount, accountId: accountId))
         } catch {
             lastError = error.localizedDescription
-            return mock.affordability(amount: amount)
+            return nil
         }
     }
 
@@ -667,6 +765,7 @@ final class FinzStore: ObservableObject {
         do {
             try await client.seed()
             forceMock = false
+            needsSetup = false
             persistSettings()
             await refreshAll()
         } catch {
@@ -679,21 +778,112 @@ final class FinzStore: ObservableObject {
         guard let client else { return "Invalid URL" }
         do {
             try await client.health()
-            return "Backend is reachable."
+            try await client.ready()
+            _ = try await client.dashboardAuthorized()
+            return "Connected. Token accepted."
         } catch {
             return error.localizedDescription
         }
     }
 
-    private func fallbackToMock(_ reason: String) {
-        applyMock()
-        usingMock = true
-        statusMessage = "Backend unavailable. Showing mock data so you can keep using Finz."
-        lastError = reason
+    func contributeGoal(_ id: String, amountMinor: Int64) async {
+        if usingMock {
+            if let idx = mock.snapshot.goals.firstIndex(where: { $0.id == id }) {
+                mock.snapshot.goals[idx].currentSavedMinor = (mock.snapshot.goals[idx].currentSavedMinor ?? 0) + amountMinor
+            }
+            applyMock()
+            return
+        }
+        guard let client else { return }
+        do {
+            _ = try await client.contributeSavingsGoal(id: id, amountMinor: amountMinor)
+            await refreshAll()
+        } catch {
+            lastError = error.localizedDescription
+        }
+    }
+
+    func closeDeposit(_ id: String, creditAccountId: String?) async {
+        if usingMock {
+            mock.closeDeposit(id, creditAccountId: creditAccountId)
+            applyMock()
+            return
+        }
+        guard let client else { return }
+        do {
+            _ = try await client.closeDeposit(id: id, closedValueMinor: nil, creditAccountId: creditAccountId)
+            await refreshAll()
+        } catch {
+            lastError = error.localizedDescription
+        }
+    }
+
+    private func showSyncFailure(_ error: Error) {
+        usingMock = false
+        lastError = error.localizedDescription
+        let unreachable: Bool
+        if case APIError.transport = error {
+            unreachable = true
+        } else {
+            unreachable = false
+        }
+        if dashboard != nil || !accounts.isEmpty {
+            showingCachedData = true
+            let stamp = lastSyncedAt.map { $0.formatted(date: .abbreviated, time: .shortened) } ?? "an earlier sync"
+            if unreachable {
+                statusMessage = "Server unreachable. Showing last synced data from \(stamp)."
+            } else {
+                statusMessage = "Could not refresh. Showing last synced data from \(stamp)."
+            }
+        } else {
+            showingCachedData = false
+            dashboard = nil
+            statusMessage = unreachable ? "Server unreachable. No live balances to show." : error.localizedDescription
+        }
+    }
+
+    private func persistCache() {
+        SnapshotCache.save(
+            CachedSnapshot(
+                savedAt: lastSyncedAt ?? Date(),
+                dashboard: dashboard,
+                accounts: accounts,
+                transactions: transactions,
+                commitments: commitments,
+                goals: goals,
+                deposits: deposits,
+                holdings: holdings,
+                floor: floor,
+                netWorth: netWorth,
+                fx: fx,
+                settings: remoteSettings,
+                portfolio: portfolio
+            )
+        )
+    }
+
+    private func applyCache(_ cached: CachedSnapshot) {
+        usingMock = false
+        showingCachedData = true
+        lastSyncedAt = cached.savedAt
+        dashboard = cached.dashboard
+        accounts = cached.accounts
+        transactions = cached.transactions
+        commitments = cached.commitments
+        goals = cached.goals
+        deposits = cached.deposits
+        holdings = cached.holdings
+        floor = cached.floor
+        netWorth = cached.netWorth
+        fx = cached.fx
+        remoteSettings = cached.settings
+        portfolio = cached.portfolio
+        statusMessage = "Showing last synced data from \(cached.savedAt.formatted(date: .abbreviated, time: .shortened))."
     }
 
     private func applyMock() {
         usingMock = true
+        showingCachedData = false
         accounts = mock.snapshot.accounts
         transactions = mock.snapshot.transactions.filter { selectedMonth.isEmpty || ($0.occurredOn ?? "").hasPrefix(selectedMonth) }
         commitments = mock.snapshot.commitments
@@ -705,7 +895,11 @@ final class FinzStore: ObservableObject {
         remoteSettings = mock.snapshot.settings
         dashboard = mock.dashboard()
         netWorth = mock.netWorth()
-        portfolio = nil
+        let pnlInr = holdings.reduce(Int64(0)) { $0 + ($1.pnlInrMinor ?? $1.pnlMinor ?? 0) }
+        let rate = fx?.rateMicros ?? 83_500_000
+        let pnlUsd = rate == 0 ? 0 : (pnlInr * 1_000_000) / rate
+        let stocks = (netWorth?.indianStocksMinor ?? 0) + (netWorth?.usStocksInrMinor ?? 0)
+        portfolio = PortfolioBreakdown(totalInrMinor: stocks, totalUsdMinor: rate == 0 ? 0 : (stocks * 1_000_000) / rate, pnlInrMinor: pnlInr, pnlUsdMinor: pnlUsd, byBroker: nil)
         brokerStatus = nil
     }
 }

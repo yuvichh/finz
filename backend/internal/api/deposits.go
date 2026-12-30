@@ -19,8 +19,25 @@ func (s *Server) depositRoutes(sec []map[string][]string) {
 			return wrapList(items), nil
 		})
 	huma.Register(s.API, huma.Operation{OperationID: "create-deposit", Method: http.MethodPost, Path: "/v1/deposits", Summary: "Create FD or RD", Tags: []string{"Deposits"}, Security: sec},
-		func(ctx context.Context, in *struct{ Body models.Deposit }) (*struct{ Body models.Deposit }, error) {
-			d, err := s.Store.CreateDeposit(ctx, in.Body)
+		func(ctx context.Context, in *struct {
+			Body struct {
+				Institution             string             `json:"institution"`
+				Type                    models.DepositType `json:"type"`
+				PrincipalMinor          int64              `json:"principal_minor,omitempty"`
+				MonthlyInstallmentMinor int64              `json:"monthly_installment_minor,omitempty"`
+				AnnualRateBps           int                `json:"annual_rate_bps"`
+				CompoundingPerYear      int                `json:"compounding_per_year,omitempty"`
+				StartDate               string             `json:"start_date"`
+				MaturityDate            string             `json:"maturity_date"`
+				Currency                string             `json:"currency,omitempty"`
+			}
+		}) (*struct{ Body models.Deposit }, error) {
+			d, err := s.Store.CreateDeposit(ctx, models.Deposit{
+				Institution: in.Body.Institution, Type: in.Body.Type, PrincipalMinor: in.Body.PrincipalMinor,
+				MonthlyInstallmentMinor: in.Body.MonthlyInstallmentMinor, AnnualRateBps: in.Body.AnnualRateBps,
+				CompoundingPerYear: in.Body.CompoundingPerYear, StartDate: in.Body.StartDate, MaturityDate: in.Body.MaturityDate,
+				Currency: in.Body.Currency,
+			})
 			if err != nil {
 				return nil, notFound(err)
 			}
@@ -80,6 +97,21 @@ func (s *Server) depositRoutes(sec []map[string][]string) {
 				return nil, notFound(err)
 			}
 			d, err = s.Service.GetDeposit(ctx, in.ID)
+			if err != nil {
+				return nil, notFound(err)
+			}
+			return &struct{ Body models.Deposit }{Body: d}, nil
+		})
+	huma.Register(s.API, huma.Operation{OperationID: "close-deposit", Method: http.MethodPost, Path: "/v1/deposits/{id}/close", Summary: "Close an FD or RD", Tags: []string{"Deposits"}, Security: sec},
+		func(ctx context.Context, in *struct {
+			ID   string `path:"id"`
+			Body struct {
+				ClosedOn         string `json:"closed_on,omitempty"`
+				ClosedValueMinor *int64 `json:"closed_value_minor,omitempty"`
+				CreditAccountID  string `json:"credit_account_id,omitempty"`
+			}
+		}) (*struct{ Body models.Deposit }, error) {
+			d, err := s.Service.CloseDeposit(ctx, in.ID, in.Body.ClosedOn, in.Body.ClosedValueMinor, in.Body.CreditAccountID)
 			if err != nil {
 				return nil, notFound(err)
 			}

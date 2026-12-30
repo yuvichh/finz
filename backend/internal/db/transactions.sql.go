@@ -12,11 +12,11 @@ import (
 
 const createTransaction = `-- name: CreateTransaction :one
 INSERT INTO transactions (
-  id, account_id, amount_minor, type, category, note, occurred_on, created_at, updated_at
+  id, account_id, amount_minor, type, category, note, occurred_on, created_at, updated_at, client_id
 ) VALUES (
-  $1, $2, $3, $4, $5, $6, $7, $8, $9
+  $1, $2, $3, $4, $5, $6, $7, $8, $9, $10
 )
-RETURNING id, account_id, amount_minor, type, category, note, occurred_on, created_at, updated_at
+RETURNING id, account_id, amount_minor, type, category, note, occurred_on, created_at, updated_at, client_id
 `
 
 type CreateTransactionParams struct {
@@ -29,6 +29,7 @@ type CreateTransactionParams struct {
 	OccurredOn  time.Time
 	CreatedAt   time.Time
 	UpdatedAt   time.Time
+	ClientID    *string
 }
 
 func (q *Queries) CreateTransaction(ctx context.Context, arg CreateTransactionParams) (Transaction, error) {
@@ -42,6 +43,7 @@ func (q *Queries) CreateTransaction(ctx context.Context, arg CreateTransactionPa
 		arg.OccurredOn,
 		arg.CreatedAt,
 		arg.UpdatedAt,
+		arg.ClientID,
 	)
 	var i Transaction
 	err := row.Scan(
@@ -54,6 +56,7 @@ func (q *Queries) CreateTransaction(ctx context.Context, arg CreateTransactionPa
 		&i.OccurredOn,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.ClientID,
 	)
 	return i, err
 }
@@ -68,7 +71,7 @@ func (q *Queries) DeleteTransaction(ctx context.Context, id string) error {
 }
 
 const getTransaction = `-- name: GetTransaction :one
-SELECT id, account_id, amount_minor, type, category, note, occurred_on, created_at, updated_at
+SELECT id, account_id, amount_minor, type, category, note, occurred_on, created_at, updated_at, client_id
 FROM transactions
 WHERE id = $1
 `
@@ -86,6 +89,31 @@ func (q *Queries) GetTransaction(ctx context.Context, id string) (Transaction, e
 		&i.OccurredOn,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.ClientID,
+	)
+	return i, err
+}
+
+const getTransactionByClientID = `-- name: GetTransactionByClientID :one
+SELECT id, account_id, amount_minor, type, category, note, occurred_on, created_at, updated_at, client_id
+FROM transactions
+WHERE client_id = $1
+`
+
+func (q *Queries) GetTransactionByClientID(ctx context.Context, clientID *string) (Transaction, error) {
+	row := q.db.QueryRow(ctx, getTransactionByClientID, clientID)
+	var i Transaction
+	err := row.Scan(
+		&i.ID,
+		&i.AccountID,
+		&i.AmountMinor,
+		&i.Type,
+		&i.Category,
+		&i.Note,
+		&i.OccurredOn,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+		&i.ClientID,
 	)
 	return i, err
 }
@@ -172,7 +200,7 @@ func (q *Queries) ListTransactionAmountsSince(ctx context.Context, arg ListTrans
 }
 
 const listTransactions = `-- name: ListTransactions :many
-SELECT id, account_id, amount_minor, type, category, note, occurred_on, created_at, updated_at
+SELECT id, account_id, amount_minor, type, category, note, occurred_on, created_at, updated_at, client_id
 FROM transactions
 WHERE ($1::text IS NULL OR to_char(occurred_on, 'YYYY-MM') = $1)
   AND ($2::text IS NULL OR account_id = $2)
@@ -222,6 +250,7 @@ func (q *Queries) ListTransactions(ctx context.Context, arg ListTransactionsPara
 			&i.OccurredOn,
 			&i.CreatedAt,
 			&i.UpdatedAt,
+			&i.ClientID,
 		); err != nil {
 			return nil, err
 		}
@@ -243,7 +272,7 @@ SET account_id = $2,
     occurred_on = $7,
     updated_at = $8
 WHERE id = $1
-RETURNING id, account_id, amount_minor, type, category, note, occurred_on, created_at, updated_at
+RETURNING id, account_id, amount_minor, type, category, note, occurred_on, created_at, updated_at, client_id
 `
 
 type UpdateTransactionParams struct {
@@ -279,6 +308,7 @@ func (q *Queries) UpdateTransaction(ctx context.Context, arg UpdateTransactionPa
 		&i.OccurredOn,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.ClientID,
 	)
 	return i, err
 }

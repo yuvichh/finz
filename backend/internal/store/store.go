@@ -13,6 +13,7 @@ import (
 // Store is the persistence boundary backed by PostgreSQL.
 type Store interface {
 	Close() error
+	Ping(ctx context.Context) error
 
 	GetSettings(ctx context.Context) (models.Settings, error)
 	UpdateSettings(ctx context.Context, paydayDay *int, floorMinor *int64) (models.Settings, error)
@@ -26,6 +27,7 @@ type Store interface {
 
 	ListTransactions(ctx context.Context, f models.TransactionFilter) ([]models.Transaction, error)
 	GetTransaction(ctx context.Context, id string) (models.Transaction, error)
+	GetTransactionByClientID(ctx context.Context, clientID string) (models.Transaction, error)
 	CreateTransaction(ctx context.Context, t models.Transaction) (models.Transaction, error)
 	UpdateTransaction(ctx context.Context, t models.Transaction) (models.Transaction, error)
 	DeleteTransaction(ctx context.Context, id string) error
@@ -49,6 +51,7 @@ type Store interface {
 	GetSavingsGoal(ctx context.Context, id string) (models.SavingsGoal, error)
 	CreateSavingsGoal(ctx context.Context, g models.SavingsGoal) (models.SavingsGoal, error)
 	UpdateSavingsGoal(ctx context.Context, g models.SavingsGoal) (models.SavingsGoal, error)
+	ContributeSavingsGoal(ctx context.Context, id string, amountMinor int64) (models.SavingsGoal, error)
 	DeleteSavingsGoal(ctx context.Context, id string) error
 
 	ListDeposits(ctx context.Context) ([]models.Deposit, error)

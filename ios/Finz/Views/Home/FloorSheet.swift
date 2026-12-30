@@ -11,6 +11,9 @@ struct FloorSheet: View {
             List {
                 Section("Current floor") {
                     MoneyText(minor: store.floor?.currentFloorMinor ?? 0, font: .title)
+                    Text("A floor change is a dated event. It is never income.")
+                        .font(.footnote)
+                        .foregroundStyle(FinzTheme.secondaryText)
                     TextField("New amount (₹)", text: $amount)
                         .keyboardType(.decimalPad)
                     TextField("Reason", text: $reason)
@@ -25,17 +28,26 @@ struct FloorSheet: View {
                     .disabled(MoneyFormat.parseMajorToMinor(amount) == nil)
                 }
                 Section("History") {
-                    ForEach(store.floor?.history ?? []) { item in
-                        VStack(alignment: .leading, spacing: 4) {
-                            Text(IST.displayDate(item.date)).font(.caption).foregroundStyle(.secondary)
-                            HStack {
-                                MoneyText(minor: item.previousAmountMinor ?? 0, font: .subheadline)
-                                Image(systemName: "arrow.right")
-                                MoneyText(minor: item.newAmountMinor ?? 0, font: .subheadline)
+                    if (store.floor?.history ?? []).isEmpty {
+                        EmptyState(title: "No floor changes yet", detail: "Each update is stored with its date and reason.", systemImage: "clock")
+                    } else {
+                        ForEach(store.floor?.history ?? []) { item in
+                            VStack(alignment: .leading, spacing: 4) {
+                                Text(IST.displayDate(item.date))
+                                    .font(.caption)
+                                    .foregroundStyle(FinzTheme.secondaryText)
+                                HStack {
+                                    MoneyText(minor: item.previousAmountMinor ?? 0, font: .subheadline)
+                                    Image(systemName: "arrow.right")
+                                        .foregroundStyle(FinzTheme.secondaryText)
+                                    MoneyText(minor: item.newAmountMinor ?? 0, font: .subheadline)
+                                }
+                                Text(item.reason ?? "")
+                                    .font(.footnote)
+                                    .foregroundStyle(FinzTheme.primaryText)
                             }
-                            Text(item.reason ?? "").font(.footnote)
+                            .padding(.vertical, 4)
                         }
-                        .padding(.vertical, 4)
                     }
                 }
             }
@@ -47,7 +59,8 @@ struct FloorSheet: View {
                 }
             }
             .onAppear {
-                amount = String(format: "%.2f", Double(store.floor?.currentFloorMinor ?? 0) / 100.0)
+                let minor = store.floor?.currentFloorMinor ?? 0
+                amount = minor % 100 == 0 ? String(minor / 100) : String(format: "%.2f", Double(minor) / 100.0)
             }
         }
     }

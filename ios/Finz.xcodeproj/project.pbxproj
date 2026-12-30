@@ -16,10 +16,12 @@
 		583BC93500407E8C99A3DF5F /* HomeView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B916C6CD26DFB6F51D405608 /* HomeView.swift */; };
 		5F9AD944E1738F20EB1E3A03 /* BrokerConnectionsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 21B107CA3150FB821EB444C7 /* BrokerConnectionsView.swift */; };
 		7C2A97CF28D3107F79B8E3E5 /* FinzIntents.swift in Sources */ = {isa = PBXBuildFile; fileRef = 30AC79C3346FFF321EF88BB5 /* FinzIntents.swift */; };
+		7EDCF77FD5E3994A2B261BF0 /* SnapshotCache.swift in Sources */ = {isa = PBXBuildFile; fileRef = 262E10009E0B5455DC1B2DF5 /* SnapshotCache.swift */; };
 		8AB9F2040D836B7E8747C6F3 /* APIClient.swift in Sources */ = {isa = PBXBuildFile; fileRef = 609FF4BF7F5570298E15F7FB /* APIClient.swift */; };
 		92847C1DE6BC71D99FB62D4D /* APIModels.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2C2FD805B45C827432AEA542 /* APIModels.swift */; };
 		935A06089995EA81F9D15AF2 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = A52F08974D2B54660697A3E7 /* Assets.xcassets */; };
 		9787FEFFBF91C3156A6DF4CB /* AffordabilitySheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = 567E3BE8CEBE1DE18966B495 /* AffordabilitySheet.swift */; };
+		9AC3204D20451B084F532581 /* KeychainStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = CC3C1D3E839DE92D4B3D40E0 /* KeychainStore.swift */; };
 		AA1B9657C1840AC05301C3F6 /* FinzStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = B6A128B259A030D265151CF8 /* FinzStore.swift */; };
 		AB9CCAB69EEBE2A5812ED7E2 /* TransactionRow.swift in Sources */ = {isa = PBXBuildFile; fileRef = 938BE8F713091B0DE7C2127E /* TransactionRow.swift */; };
 		AF71933C923F8483AEE36714 /* QuickAddSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA314210B81E179279860D44 /* QuickAddSheet.swift */; };
@@ -28,12 +30,14 @@
 		D13BDD0D5B60AFE800FC6806 /* SpendsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0E1D8BAA7E269757B63BEC33 /* SpendsView.swift */; };
 		DB3CF294C469CC81BCF12099 /* FinzApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 32B5B8ABB7BBFFFD270B4F05 /* FinzApp.swift */; };
 		DC1D6DBE1B8F34A0D6474775 /* MockData.swift in Sources */ = {isa = PBXBuildFile; fileRef = 27AEEE2DF692F8877E235A77 /* MockData.swift */; };
+		DEDA41DE4318E66191BFDAE3 /* SetupView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 53BE32B082F23B75BFD0B4D4 /* SetupView.swift */; };
 		ECA2A3B284F9E870483C244F /* FinzTheme.swift in Sources */ = {isa = PBXBuildFile; fileRef = 95F2854A9EFF8A6260CB964B /* FinzTheme.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
 		0E1D8BAA7E269757B63BEC33 /* SpendsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SpendsView.swift; sourceTree = "<group>"; };
 		21B107CA3150FB821EB444C7 /* BrokerConnectionsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BrokerConnectionsView.swift; sourceTree = "<group>"; };
+		262E10009E0B5455DC1B2DF5 /* SnapshotCache.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SnapshotCache.swift; sourceTree = "<group>"; };
 		27AEEE2DF692F8877E235A77 /* MockData.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MockData.swift; sourceTree = "<group>"; };
 		2C2FD805B45C827432AEA542 /* APIModels.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = APIModels.swift; sourceTree = "<group>"; };
 		2DDE7D69D265918CEE350BC2 /* Finz.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = Finz.app; sourceTree = BUILT_PRODUCTS_DIR; };
@@ -42,6 +46,7 @@
 		32B5B8ABB7BBFFFD270B4F05 /* FinzApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FinzApp.swift; sourceTree = "<group>"; };
 		350A9439225C7CEAD083B8BA /* CheckInSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CheckInSheet.swift; sourceTree = "<group>"; };
 		3FDD45D25ECB69D3F66816BD /* RootView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RootView.swift; sourceTree = "<group>"; };
+		53BE32B082F23B75BFD0B4D4 /* SetupView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SetupView.swift; sourceTree = "<group>"; };
 		567E3BE8CEBE1DE18966B495 /* AffordabilitySheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AffordabilitySheet.swift; sourceTree = "<group>"; };
 		59CBEF69425CEDBE3D752963 /* MoneyFormat.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MoneyFormat.swift; sourceTree = "<group>"; };
 		609FF4BF7F5570298E15F7FB /* APIClient.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = APIClient.swift; sourceTree = "<group>"; };
@@ -55,6 +60,7 @@
 		B916C6CD26DFB6F51D405608 /* HomeView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HomeView.swift; sourceTree = "<group>"; };
 		B9F05A20E954AFA5E2773A44 /* PlanView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PlanView.swift; sourceTree = "<group>"; };
 		C0EAC2D872D7BDB71682742E /* FloorSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FloorSheet.swift; sourceTree = "<group>"; };
+		CC3C1D3E839DE92D4B3D40E0 /* KeychainStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KeychainStore.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXGroup section */
@@ -73,6 +79,7 @@
 				5BD87B4C65A2E39AC3F1DAE4 /* NetWorth */,
 				9783EA17FCAA53D0A4AB3F74 /* Plan */,
 				765B17842E79B6013FD49CF9 /* Settings */,
+				8DD0C5C7503C31FE81F54C14 /* Setup */,
 				4DAAAD9D8F29B187DC44E9F7 /* Shared */,
 				87D352B0DDEF2DA9C2F8BFBF /* Spends */,
 			);
@@ -148,6 +155,14 @@
 			path = Spends;
 			sourceTree = "<group>";
 		};
+		8DD0C5C7503C31FE81F54C14 /* Setup */ = {
+			isa = PBXGroup;
+			children = (
+				53BE32B082F23B75BFD0B4D4 /* SetupView.swift */,
+			);
+			path = Setup;
+			sourceTree = "<group>";
+		};
 		9783EA17FCAA53D0A4AB3F74 /* Plan */ = {
 			isa = PBXGroup;
 			children = (
@@ -203,6 +218,8 @@
 			children = (
 				609FF4BF7F5570298E15F7FB /* APIClient.swift */,
 				B6A128B259A030D265151CF8 /* FinzStore.swift */,
+				CC3C1D3E839DE92D4B3D40E0 /* KeychainStore.swift */,
+				262E10009E0B5455DC1B2DF5 /* SnapshotCache.swift */,
 			);
 			path = Networking;
 			sourceTree = "<group>";
@@ -289,6 +306,7 @@
 				0DF00F265DC5B1702D695087 /* FloorSheet.swift in Sources */,
 				583BC93500407E8C99A3DF5F /* HomeView.swift in Sources */,
 				04A13C955B2977410892AC5C /* ImportViews.swift in Sources */,
+				9AC3204D20451B084F532581 /* KeychainStore.swift in Sources */,
 				DC1D6DBE1B8F34A0D6474775 /* MockData.swift in Sources */,
 				01F97A0FDE98232DE48012CF /* MoneyFormat.swift in Sources */,
 				B5680EEAD7FBC1482045C23D /* NetWorthView.swift in Sources */,
@@ -296,6 +314,8 @@
 				AF71933C923F8483AEE36714 /* QuickAddSheet.swift in Sources */,
 				0AB4D056995188D0DDC809E4 /* RootView.swift in Sources */,
 				B0D5CDDDAF286849EF2B74DB /* SettingsView.swift in Sources */,
+				DEDA41DE4318E66191BFDAE3 /* SetupView.swift in Sources */,
+				7EDCF77FD5E3994A2B261BF0 /* SnapshotCache.swift in Sources */,
 				D13BDD0D5B60AFE800FC6806 /* SpendsView.swift in Sources */,
 				AB9CCAB69EEBE2A5812ED7E2 /* TransactionRow.swift in Sources */,
 			);

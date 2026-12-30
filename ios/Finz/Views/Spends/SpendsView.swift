@@ -2,10 +2,10 @@ import SwiftUI
 
 struct SpendsView: View {
     @EnvironmentObject private var store: FinzStore
-    @Environment(\.colorScheme) private var scheme
     var onEdit: (Transaction) -> Void
     @State private var showCSV = false
     @State private var showAlert = false
+    @State private var pendingDelete: Transaction?
 
     var body: some View {
         VStack(spacing: 0) {
@@ -13,21 +13,38 @@ struct SpendsView: View {
             filterBar
             List {
                 if store.filteredTransactions.isEmpty {
-                    Text("No transactions for this month.")
-                        .foregroundStyle(.secondary)
+                    EmptyState(
+                        title: "No transactions",
+                        detail: "Nothing matches this month, search, or filter.",
+                        systemImage: "magnifyingglass"
+                    )
+                    .listRowBackground(Color.clear)
                 } else {
-                    ForEach(store.filteredTransactions) { txn in
-                        Button { onEdit(txn) } label: {
-                            TransactionRow(transaction: txn)
+                    ForEach(groupedDays, id: \.day) { group in
+                        Section(IST.displayDate(group.day)) {
+                            ForEach(group.items) { txn in
+                                Button { onEdit(txn) } label: {
+                                    TransactionRow(transaction: txn)
+                                }
+                                .buttonStyle(.plain)
+                                .listRowBackground(FinzTheme.surface)
+                                .swipeActions(edge: .trailing, allowsFullSwipe: false) {
+                                    Button("Delete", role: .destructive) { pendingDelete = txn }
+                                    Button("Edit") { onEdit(txn) }
+                                        .tint(FinzTheme.accent)
+                                }
+                            }
                         }
-                        .buttonStyle(.plain)
                     }
                 }
             }
-            .listStyle(.plain)
+            .listStyle(.insetGrouped)
+            .scrollContentBackground(.hidden)
+            .contentMargins(.top, 0, for: .scrollContent)
+            .listSectionSpacing(FinzTheme.spaceS)
         }
-        .background(FinzTheme.background(scheme).ignoresSafeArea())
-        .searchable(text: $store.searchText, prompt: "Search spends")
+        .finzScreen()
+        .searchable(text: $store.searchText, placement: .navigationBarDrawer(displayMode: .always), prompt: "Search spends")
         .toolbar {
             ToolbarItem(placement: .topBarLeading) {
                 Menu {
@@ -36,12 +53,31 @@ struct SpendsView: View {
                 } label: {
                     Image(systemName: "square.and.arrow.down")
                 }
+                .accessibilityLabel("Import")
             }
         }
         .sheet(isPresented: $showCSV) { CSVImportSheet().environmentObject(store) }
         .sheet(isPresented: $showAlert) { BankAlertSheet().environmentObject(store) }
+        .confirmationDialog("Delete this transaction?", isPresented: Binding(
+            get: { pendingDelete != nil },
+            set: { if !$0 { pendingDelete = nil } }
+        ), titleVisibility: .visible) {
+            Button("Delete", role: .destructive) {
+                if let id = pendingDelete?.id {
+                    Task { await store.deleteTransaction(id) }
+                }
+                pendingDelete = nil
+            }
+        }
         .onChange(of: store.selectedMonth) { _, _ in
             Task { await store.refreshTransactions() }
+        }
+    }
+
+    private var groupedDays: [(day: String, items: [Transaction])] {
+        let groups = Dictionary(grouping: store.filteredTransactions) { $0.occurredOn ?? "" }
+        return groups.keys.sorted(by: >).map { day in
+            (day, groups[day] ?? [])
         }
     }
 
@@ -51,7 +87,9 @@ struct SpendsView: View {
                 store.selectedMonth = IST.shiftMonth(store.selectedMonth, by: -1)
             } label: {
                 Image(systemName: "chevron.left")
+                    .frame(width: FinzTheme.minTarget, height: FinzTheme.minTarget)
             }
+            .accessibilityLabel("Previous month")
             Spacer()
             Text(IST.displayMonth(store.selectedMonth))
                 .font(.headline)
@@ -60,41 +98,40 @@ struct SpendsView: View {
                 store.selectedMonth = IST.shiftMonth(store.selectedMonth, by: 1)
             } label: {
                 Image(systemName: "chevron.right")
+                    .frame(width: FinzTheme.minTarget, height: FinzTheme.minTarget)
             }
+            .accessibilityLabel("Next month")
         }
-        .padding()
+        .padding(.horizontal, FinzTheme.spaceL)
+        .padding(.vertical, 0)
     }
 
     private var filterBar: some View {
-        ScrollView(.horizontal, showsIndicators: false) {
-            HStack {
-                filterChip("All types", selected: store.typeFilter == nil) { store.typeFilter = nil }
-                ForEach(TransactionType.allCases) { type in
-                    filterChip(type.label, selected: store.typeFilter == type.rawValue) {
-                        store.typeFilter = type.rawValue
+        VStack(alignment: .leading, spacing: FinzTheme.spaceXS) {
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: FinzTheme.spaceS) {
+                    FilterChip(title: "All", selected: store.typeFilter == nil) { store.typeFilter = nil }
+                    ForEach(TransactionType.allCases) { type in
+                        FilterChip(title: type.label, selected: store.typeFilter == type.rawValue) {
+                            store.typeFilter = type.rawValue
+                        }
                     }
                 }
-                filterChip("All categories", selected: store.categoryFilter == nil) { store.categoryFilter = nil }
-                ForEach(SpendCategory.all, id: \.self) { category in
-                    filterChip(category, selected: store.categoryFilter == category) {
-                        store.categoryFilter = category
-                    }
-                }
+                .padding(.horizontal, FinzTheme.spaceL)
             }
-            .padding(.horizontal)
-            .padding(.bottom, 8)
+            .scrollBounceBehavior(.basedOnSize, axes: .horizontal)
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: FinzTheme.spaceS) {
+                    FilterChip(title: "All categories", selected: store.categoryFilter == nil) { store.categoryFilter = nil }
+                    ForEach(SpendCategory.all, id: \.self) { category in
+                        FilterChip(title: category, selected: store.categoryFilter == category) {
+                            store.categoryFilter = category
+                        }
+                    }
+                }
+                .padding(.horizontal, FinzTheme.spaceL)
+            }
+            .scrollBounceBehavior(.basedOnSize, axes: .horizontal)
         }
-    }
-
-    private func filterChip(_ title: String, selected: Bool, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            Text(title)
-                .font(.caption.weight(.semibold))
-                .padding(.horizontal, 10)
-                .padding(.vertical, 6)
-                .background(selected ? FinzTheme.gold : Color.primary.opacity(0.06), in: Capsule())
-                .foregroundStyle(selected ? FinzTheme.ink : Color.primary)
-        }
-        .buttonStyle(.plain)
     }
 }

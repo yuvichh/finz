@@ -3,20 +3,27 @@ import SwiftUI
 struct PlanView: View {
     @EnvironmentObject private var store: FinzStore
     @Environment(\.horizontalSizeClass) private var sizeClass
-    @Environment(\.colorScheme) private var scheme
     @State private var showCommitment = false
     @State private var showGoal = false
     @State private var showDeposit = false
     @State private var editingCommitment: Commitment?
     @State private var editingGoal: SavingsGoal?
     @State private var editingDeposit: Deposit?
-    @State private var selectedDeposit: Deposit.ID?
+    @State private var contributingGoal: SavingsGoal?
 
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 16) {
-                if sizeClass == .regular {
-                    HStack(alignment: .top, spacing: 16) {
+            VStack(alignment: .leading, spacing: FinzTheme.spaceL) {
+                if store.commitments.isEmpty && store.goals.isEmpty && store.deposits.isEmpty && !store.isLoading {
+                    FinzCard {
+                        EmptyState(
+                            title: "Nothing planned yet",
+                            detail: "Add a bill, savings goal, or FD/RD from the toolbar.",
+                            systemImage: "checklist"
+                        )
+                    }
+                } else if sizeClass == .regular {
+                    EqualHeightRow {
                         commitmentsCard
                         goalsCard
                     }
@@ -27,9 +34,9 @@ struct PlanView: View {
                     depositsCard
                 }
             }
-            .padding()
+            .padding(FinzTheme.spaceL)
         }
-        .background(FinzTheme.background(scheme).ignoresSafeArea())
+        .finzScreen()
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
                 Menu {
@@ -37,8 +44,9 @@ struct PlanView: View {
                     Button("Add savings goal") { editingGoal = nil; showGoal = true }
                     Button("Add FD / RD") { editingDeposit = nil; showDeposit = true }
                 } label: {
-                    Image(systemName: "plus")
+                    Label("Add", systemImage: "plus")
                 }
+                .accessibilityLabel("Add plan item")
             }
         }
         .sheet(isPresented: $showCommitment) {
@@ -47,162 +55,204 @@ struct PlanView: View {
         .sheet(isPresented: $showGoal) {
             GoalEditor(existing: editingGoal).environmentObject(store)
         }
+        .sheet(item: $contributingGoal) { goal in
+            GoalContributeSheet(goal: goal).environmentObject(store)
+        }
         .sheet(isPresented: $showDeposit) {
             DepositEditor(existing: editingDeposit).environmentObject(store)
         }
     }
 
     private var commitmentsCard: some View {
-        FinzCard {
-            VStack(alignment: .leading, spacing: 10) {
-                HStack {
-                    SectionLabel(title: "Commitments & EMIs")
-                    Spacer()
-                    Button("Add") { editingCommitment = nil; showCommitment = true }
-                        .font(.caption.weight(.semibold))
-                }
-                ForEach(store.commitments) { item in
-                    HStack(alignment: .top) {
-                        Button {
-                            Task { await store.payCommitment(item.id) }
-                        } label: {
-                            Image(systemName: (item.paidThisMonth ?? false) ? "checkmark.circle.fill" : "circle")
-                                .foregroundStyle((item.paidThisMonth ?? false) ? FinzTheme.positive : .secondary)
-                        }
-                        .buttonStyle(.plain)
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text(item.name ?? "Commitment").font(.body.weight(.medium))
-                            Text("\(item.commitmentKind.label) · due day \(item.dueDay ?? 1)")
-                                .font(.caption)
-                                .foregroundStyle(.secondary)
-                            if let left = item.remainingInstallments {
-                                Text("\(left) installments left")
-                                    .font(.caption2)
-                                    .foregroundStyle(.secondary)
-                            }
-                        }
-                        Spacer()
-                        MoneyText(minor: item.amountMinor ?? 0, font: .subheadline)
-                    }
-                    .contentShape(Rectangle())
-                    .onTapGesture {
-                        editingCommitment = item
-                        showCommitment = true
+        FinzCard(fillHeight: sizeClass == .regular) {
+            VStack(alignment: .leading, spacing: FinzTheme.spaceM) {
+                SectionLabel(title: "Commitments & EMIs")
+                if store.commitments.isEmpty {
+                    EmptyState(title: "No commitments", detail: "Bills and EMIs you add will list here with due days.", systemImage: "calendar")
+                } else {
+                    ForEach(store.commitments) { item in
+                        commitmentRow(item)
                     }
                 }
             }
         }
+        .frame(maxWidth: .infinity, alignment: .top)
+    }
+
+    private func commitmentRow(_ item: Commitment) -> some View {
+        HStack(alignment: .center, spacing: FinzTheme.spaceM) {
+            Button {
+                Task { await store.payCommitment(item.id) }
+            } label: {
+                Image(systemName: item.isPaidThisMonth ? "checkmark.circle.fill" : "circle")
+                    .font(.title3)
+                    .foregroundStyle(item.isPaidThisMonth ? FinzTheme.positive : FinzTheme.secondaryText)
+                    .frame(width: FinzTheme.minTarget, height: FinzTheme.minTarget)
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel(item.isPaidThisMonth ? "Paid this month" : "Mark paid")
+            Button {
+                editingCommitment = item
+                showCommitment = true
+            } label: {
+                HStack(alignment: .center) {
+                    VStack(alignment: .leading, spacing: 2) {
+                        UnhyphenatedText(
+                            text: item.name ?? "Commitment",
+                            textStyle: .body,
+                            weight: .medium,
+                            color: UIColor(FinzTheme.primaryText),
+                            lineLimit: 3
+                        )
+                        Text(commitmentSubtitle(item))
+                            .font(.caption)
+                            .foregroundStyle(FinzTheme.secondaryText)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                    Spacer(minLength: FinzTheme.spaceS)
+                    MoneyText(minor: item.amountMinor ?? 0, font: .subheadline)
+                }
+            }
+            .buttonStyle(.plain)
+        }
+        .frame(minHeight: FinzTheme.minTarget)
+    }
+
+    private func commitmentSubtitle(_ item: Commitment) -> String {
+        var parts = ["\(item.commitmentKind.label)", "due day \(item.dueDay ?? 1)"]
+        if let left = item.remainingInstallments {
+            parts.append(left == 1 ? "1 EMI left" : "\(left) EMIs left")
+        }
+        if item.isPaidThisMonth {
+            parts.append("paid")
+        }
+        return parts.joined(separator: " · ")
     }
 
     private var goalsCard: some View {
-        FinzCard {
-            VStack(alignment: .leading, spacing: 12) {
-                HStack {
-                    SectionLabel(title: "Savings goals")
-                    Spacer()
-                    Button("Add") { editingGoal = nil; showGoal = true }
-                        .font(.caption.weight(.semibold))
-                }
-                ForEach(store.goals) { goal in
-                    VStack(alignment: .leading, spacing: 6) {
-                        HStack {
-                            Text(goal.name ?? "Goal").font(.body.weight(.medium))
-                            Spacer()
-                            Text("\(Int((goal.progress * 100).rounded()))%")
-                                .font(.caption.weight(.semibold))
-                                .foregroundStyle(FinzTheme.gold)
-                        }
-                        ProgressView(value: goal.progress)
-                            .tint(FinzTheme.gold)
-                        HStack {
-                            MoneyText(minor: goal.currentSavedMinor ?? 0, font: .caption)
-                            Text("of")
-                                .font(.caption)
-                                .foregroundStyle(.secondary)
-                            MoneyText(minor: goal.targetAmountMinor ?? 0, font: .caption)
-                            Spacer()
-                            Text(IST.displayDate(goal.targetDate))
-                                .font(.caption2)
-                                .foregroundStyle(.secondary)
-                        }
-                    }
-                    .onTapGesture {
-                        editingGoal = goal
-                        showGoal = true
+        FinzCard(fillHeight: sizeClass == .regular) {
+            VStack(alignment: .leading, spacing: FinzTheme.spaceL) {
+                SectionLabel(title: "Savings goals")
+                if store.goals.isEmpty {
+                    EmptyState(title: "No goals", detail: "Track a target amount and date. Contributions update the goal only.", systemImage: "flag")
+                } else {
+                    ForEach(store.goals) { goal in
+                        goalRow(goal)
                     }
                 }
             }
+        }
+        .frame(maxWidth: .infinity, alignment: .top)
+    }
+
+    private func goalRow(_ goal: SavingsGoal) -> some View {
+        VStack(alignment: .leading, spacing: FinzTheme.spaceS) {
+            Button {
+                editingGoal = goal
+                showGoal = true
+            } label: {
+                VStack(alignment: .leading, spacing: FinzTheme.spaceS) {
+                    HStack {
+                        Text(goal.name ?? "Goal")
+                            .font(.body.weight(.medium))
+                            .foregroundStyle(FinzTheme.primaryText)
+                            .lineLimit(2)
+                        Spacer()
+                        Text("\(Int((goal.progress * 100).rounded()))%")
+                            .font(.subheadline.weight(.semibold))
+                            .foregroundStyle(FinzTheme.accent)
+                            .monospacedDigit()
+                    }
+                    ProgressTrack(value: goal.progress)
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("\(MoneyFormat.inr(minor: goal.currentSavedMinor ?? 0)) of \(MoneyFormat.inr(minor: goal.targetAmountMinor ?? 0))")
+                            .font(.caption)
+                            .foregroundStyle(FinzTheme.primaryText)
+                            .monospacedDigit()
+                            .fixedSize(horizontal: false, vertical: true)
+                        Text(IST.displayDate(goal.targetDate))
+                            .font(.caption)
+                            .foregroundStyle(FinzTheme.secondaryText)
+                    }
+                }
+            }
+            .buttonStyle(.plain)
+            Button("Contribute") { contributingGoal = goal }
+                .font(.subheadline.weight(.semibold))
+                .frame(minHeight: FinzTheme.minTarget, alignment: .leading)
         }
     }
 
     private var depositsCard: some View {
         FinzCard {
-            VStack(alignment: .leading, spacing: 10) {
-                HStack {
-                    SectionLabel(title: "FDs & RDs")
-                    Spacer()
-                    Button("Add") { editingDeposit = nil; showDeposit = true }
-                        .font(.caption.weight(.semibold))
-                }
-                if sizeClass == .regular {
-                    depositTable
-                } else {
-                    ForEach(store.deposits) { deposit in
-                        depositRow(deposit)
-                            .onTapGesture {
+            VStack(alignment: .leading, spacing: FinzTheme.spaceM) {
+                SectionLabel(title: "FDs & RDs")
+                if store.deposits.isEmpty {
+                    EmptyState(title: "No deposits", detail: "Add an FD or RD to track accrued value and maturity.", systemImage: "lock")
+                } else if sizeClass == .regular {
+                    LazyVGrid(columns: [GridItem(.flexible(), spacing: FinzTheme.spaceL), GridItem(.flexible(), spacing: FinzTheme.spaceL)], spacing: FinzTheme.spaceL) {
+                        ForEach(store.deposits) { deposit in
+                            Button {
                                 editingDeposit = deposit
                                 showDeposit = true
+                            } label: {
+                                depositRow(deposit)
                             }
+                            .buttonStyle(.plain)
+                        }
+                    }
+                } else {
+                    ForEach(store.deposits) { deposit in
+                        Button {
+                            editingDeposit = deposit
+                            showDeposit = true
+                        } label: {
+                            depositRow(deposit)
+                        }
+                        .buttonStyle(.plain)
                     }
                 }
             }
         }
     }
 
-    private var depositTable: some View {
-        Table(store.deposits, selection: $selectedDeposit) {
-            TableColumn("Institution") { Text($0.institution ?? "—") }
-            TableColumn("Type") { Text($0.depositType.label) }
-            TableColumn("Rate") { Text(MoneyFormat.bpsPercent($0.annualRateBps)) }
-            TableColumn("Accrued") { MoneyText(minor: $0.accruedValueMinor ?? 0, font: .subheadline) }
-            TableColumn("Maturity") { MoneyText(minor: $0.maturityValueMinor ?? 0, font: .subheadline) }
-            TableColumn("Matures") { Text(IST.displayDate($0.maturityDate)) }
-        }
-        .frame(minHeight: 180)
-        .onChange(of: selectedDeposit) { _, id in
-            if let id, let deposit = store.deposits.first(where: { $0.id == id }) {
-                editingDeposit = deposit
-                showDeposit = true
-            }
-        }
-    }
-
     private func depositRow(_ deposit: Deposit) -> some View {
-        VStack(alignment: .leading, spacing: 4) {
+        VStack(alignment: .leading, spacing: FinzTheme.spaceS) {
             HStack {
                 Text("\(deposit.institution ?? "Deposit") · \(deposit.depositType.label)")
                     .font(.body.weight(.medium))
+                    .foregroundStyle(FinzTheme.primaryText)
+                    .lineLimit(2)
                 Spacer()
                 Text(MoneyFormat.bpsPercent(deposit.annualRateBps))
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(FinzTheme.secondaryText)
+                    .monospacedDigit()
             }
+            ProgressTrack(value: depositProgress(deposit), tint: deposit.isClosed ? FinzTheme.secondaryText : FinzTheme.accent)
             HStack {
-                VStack(alignment: .leading) {
-                    Text("Accrued").font(.caption2).foregroundStyle(.secondary)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("Accrued").font(.caption).foregroundStyle(FinzTheme.secondaryText)
                     MoneyText(minor: deposit.accruedValueMinor ?? 0, font: .subheadline)
                 }
                 Spacer()
-                VStack(alignment: .trailing) {
-                    Text("Maturity").font(.caption2).foregroundStyle(.secondary)
+                VStack(alignment: .trailing, spacing: 2) {
+                    Text("Maturity").font(.caption).foregroundStyle(FinzTheme.secondaryText)
                     MoneyText(minor: deposit.maturityValueMinor ?? 0, font: .subheadline)
                 }
             }
-            Text("Matures \(IST.displayDate(deposit.maturityDate))")
+            Text(deposit.isClosed ? "Closed \(IST.displayDate(deposit.closedOn))" : "Matures \(IST.displayDate(deposit.maturityDate))")
                 .font(.caption)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(FinzTheme.secondaryText)
         }
-        .padding(.vertical, 4)
+        .padding(.vertical, FinzTheme.spaceXS)
+        .frame(minHeight: FinzTheme.minTarget)
+    }
+
+    private func depositProgress(_ deposit: Deposit) -> Double {
+        let maturity = Double(deposit.maturityValueMinor ?? 0)
+        guard maturity > 0 else { return 0 }
+        return min(1, Double(deposit.accruedValueMinor ?? 0) / maturity)
     }
 }
 
@@ -242,7 +292,7 @@ struct CommitmentEditor: View {
                 guard let existing else { return }
                 name = existing.name ?? ""
                 kind = existing.commitmentKind
-                amount = String(format: "%.2f", Double(existing.amountMinor ?? 0) / 100)
+                amount = majorString(existing.amountMinor ?? 0)
                 dueDay = existing.dueDay ?? 1
                 remaining = existing.remainingInstallments.map(String.init) ?? ""
                 category = existing.category ?? ""
@@ -285,6 +335,7 @@ struct GoalEditor: View {
                 TextField("Saved so far (₹)", text: $saved).keyboardType(.decimalPad)
                 TextField("Monthly contribution (₹)", text: $monthly).keyboardType(.decimalPad)
                 DatePicker("Target date", selection: $date, displayedComponents: .date)
+                    .environment(\.timeZone, IST.timeZone)
             }
             .navigationTitle(existing == nil ? "New goal" : "Edit goal")
             .toolbar {
@@ -294,9 +345,9 @@ struct GoalEditor: View {
             .onAppear {
                 guard let existing else { return }
                 name = existing.name ?? ""
-                target = String(format: "%.2f", Double(existing.targetAmountMinor ?? 0) / 100)
-                saved = String(format: "%.2f", Double(existing.currentSavedMinor ?? 0) / 100)
-                monthly = String(format: "%.2f", Double(existing.monthlyContributionMinor ?? 0) / 100)
+                target = majorString(existing.targetAmountMinor ?? 0)
+                saved = majorString(existing.currentSavedMinor ?? 0)
+                monthly = majorString(existing.monthlyContributionMinor ?? 0)
                 date = IST.parseDate(existing.targetDate) ?? Date()
             }
         }
@@ -316,6 +367,41 @@ struct GoalEditor: View {
     }
 }
 
+struct GoalContributeSheet: View {
+    @EnvironmentObject private var store: FinzStore
+    @Environment(\.dismiss) private var dismiss
+    var goal: SavingsGoal
+    @State private var amount = ""
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                Text(goal.name ?? "Goal")
+                TextField("Contribution (₹)", text: $amount)
+                    .keyboardType(.decimalPad)
+                Text("This updates the goal total. It does not move money between accounts.")
+                    .font(.footnote)
+                    .foregroundStyle(FinzTheme.secondaryText)
+            }
+            .navigationTitle("Contribute")
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) { Button("Close") { dismiss() } }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Add") {
+                        Task {
+                            if let minor = MoneyFormat.parseMajorToMinor(amount) {
+                                await store.contributeGoal(goal.id, amountMinor: minor)
+                            }
+                            dismiss()
+                        }
+                    }
+                    .disabled(MoneyFormat.parseMajorToMinor(amount) == nil)
+                }
+            }
+        }
+    }
+}
+
 struct DepositEditor: View {
     @EnvironmentObject private var store: FinzStore
     @Environment(\.dismiss) private var dismiss
@@ -327,7 +413,7 @@ struct DepositEditor: View {
     @State private var rate = "7.00"
     @State private var compounding = 4
     @State private var start = Date()
-    @State private var maturity = Date()
+    @State private var maturity = Calendar.current.date(byAdding: .year, value: 1, to: Date()) ?? Date()
 
     var body: some View {
         NavigationStack {
@@ -343,8 +429,18 @@ struct DepositEditor: View {
                 TextField("Annual rate %", text: $rate).keyboardType(.decimalPad)
                 Stepper("Compounding \(compounding)× / year", value: $compounding, in: 1...12)
                 DatePicker("Start", selection: $start, displayedComponents: .date)
+                    .environment(\.timeZone, IST.timeZone)
                 DatePicker("Maturity", selection: $maturity, displayedComponents: .date)
+                    .environment(\.timeZone, IST.timeZone)
                 if existing != nil {
+                    Button("Close deposit") {
+                        Task {
+                            if let id = existing?.id {
+                                await store.closeDeposit(id, creditAccountId: store.spendAccounts.first?.id)
+                            }
+                            dismiss()
+                        }
+                    }
                     Button("Delete deposit", role: .destructive) {
                         Task {
                             if let id = existing?.id { await store.deleteDeposit(id) }
@@ -362,8 +458,8 @@ struct DepositEditor: View {
                 guard let existing else { return }
                 institution = existing.institution ?? ""
                 type = existing.depositType
-                principal = String(format: "%.2f", Double(existing.principalMinor ?? 0) / 100)
-                installment = String(format: "%.2f", Double(existing.monthlyInstallmentMinor ?? 0) / 100)
+                principal = majorString(existing.principalMinor ?? 0)
+                installment = majorString(existing.monthlyInstallmentMinor ?? 0)
                 rate = String(format: "%.2f", Double(existing.annualRateBps ?? 0) / 100)
                 compounding = existing.compoundingPerYear ?? 4
                 start = IST.parseDate(existing.startDate) ?? Date()
@@ -388,4 +484,9 @@ struct DepositEditor: View {
         await store.saveDeposit(write, existingId: existing?.id)
         dismiss()
     }
+}
+
+private func majorString(_ minor: Int64) -> String {
+    if minor % 100 == 0 { return String(minor / 100) }
+    return String(format: "%.2f", Double(minor) / 100.0)
 }

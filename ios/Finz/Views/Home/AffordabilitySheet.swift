@@ -9,38 +9,48 @@ struct AffordabilitySheet: View {
 
     var body: some View {
         NavigationStack {
-            VStack(spacing: 16) {
-                Text("Can I buy this?")
-                    .font(.title2.weight(.semibold))
-                Text(MoneyFormat.inr(minor: MoneyFormat.parseMajorToMinor(digits) ?? 0))
-                    .font(.system(size: 40, weight: .semibold, design: .rounded))
-                    .monospacedDigit()
-                AmountKeypad(digits: $digits)
-                Button(loading ? "Checking…" : "Check") {
-                    Task { await run() }
-                }
-                .buttonStyle(.borderedProminent)
-                .disabled((MoneyFormat.parseMajorToMinor(digits) ?? 0) <= 0 || loading)
+            ScrollView {
+                VStack(alignment: .leading, spacing: FinzTheme.spaceL) {
+                    Text("Can I buy this?")
+                        .font(.title2.weight(.semibold))
+                        .foregroundStyle(FinzTheme.primaryText)
+                    Text(MoneyFormat.inr(minor: MoneyFormat.parseMajorToMinor(digits) ?? 0))
+                        .font(.largeTitle.weight(.bold))
+                        .monospacedDigit()
+                        .foregroundStyle(FinzTheme.primaryText)
+                        .frame(maxWidth: .infinity)
+                        .minimumScaleFactor(0.6)
+                    AmountKeypad(digits: $digits)
+                    Button(loading ? "Checking…" : "Check") {
+                        Task { await run() }
+                    }
+                    .finzProminentButton()
+                    .frame(maxWidth: .infinity, minHeight: FinzTheme.minTarget)
+                    .disabled((MoneyFormat.parseMajorToMinor(digits) ?? 0) <= 0 || loading)
 
-                if let result {
-                    FinzCard {
-                        VStack(alignment: .leading, spacing: 8) {
-                            Text(verdictTitle(result))
-                                .font(.headline)
-                                .foregroundStyle(verdictColor(result))
-                            row("Safe to spend now", result.safeToSpendMinor)
-                            row("After purchase", result.postPurchaseSafeToSpendMinor)
-                            row("Per day now", result.currentPerDayMinor)
-                            row("Per day after", result.newPerDayMinor)
-                            Text("\(result.daysRemaining ?? 0) days until payday")
-                                .font(.caption)
-                                .foregroundStyle(.secondary)
+                    if result == nil, let error = store.lastError {
+                        StatusBanner(text: error, tone: .warning)
+                    }
+                    if let result {
+                        FinzCard {
+                            VStack(alignment: .leading, spacing: FinzTheme.spaceS) {
+                                Text(verdictTitle(result))
+                                    .font(.headline)
+                                    .foregroundStyle(verdictColor(result))
+                                row("Safe to spend now", result.safeToSpendMinor)
+                                row("After purchase", result.postPurchaseSafeToSpendMinor)
+                                row("Per day now", result.currentPerDayMinor)
+                                row("Per day after", result.newPerDayMinor)
+                                Text("\(result.daysRemaining ?? 0) days until payday")
+                                    .font(.caption)
+                                    .foregroundStyle(FinzTheme.secondaryText)
+                            }
                         }
                     }
                 }
-                Spacer()
+                .padding(FinzTheme.spaceL)
             }
-            .padding()
+            .finzScreen()
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
@@ -48,6 +58,7 @@ struct AffordabilitySheet: View {
                 }
             }
         }
+        .presentationDetents([.large])
     }
 
     private func row(_ title: String, _ minor: Int64?) -> some View {
@@ -69,7 +80,7 @@ struct AffordabilitySheet: View {
     private func verdictColor(_ result: AffordabilityResult) -> Color {
         switch result.parsedVerdict {
         case .safe: return FinzTheme.positive
-        case .tight: return FinzTheme.tight
+        case .tight: return FinzTheme.warning
         case .breaksFloor: return FinzTheme.negative
         }
     }

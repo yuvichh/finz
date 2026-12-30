@@ -41,8 +41,8 @@ func TestMCPTools(t *testing.T) {
 	if err := json.Unmarshal(list.Body.Bytes(), &listed); err != nil {
 		t.Fatal(err)
 	}
-	if len(listed.Result.Tools) != 16 {
-		t.Fatalf("expected 16 tools, got %d", len(listed.Result.Tools))
+	if len(listed.Result.Tools) != 18 {
+		t.Fatalf("expected 18 tools, got %d", len(listed.Result.Tools))
 	}
 
 	call := doJSON(t, h, http.MethodPost, "/mcp", "test-token", map[string]any{

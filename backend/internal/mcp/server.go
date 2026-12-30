@@ -141,7 +141,7 @@ func toolList() []map[string]any {
 	return []map[string]any{
 		{"name": "get_dashboard", "description": "Safe-to-Spend dashboard with floor, payday runway, month spend, and upcoming dues.", "inputSchema": obj(map[string]any{})},
 		{"name": "get_safe_to_spend", "description": "Return the current Safe-to-Spend amount in paise.", "inputSchema": obj(map[string]any{})},
-		{"name": "add_transaction", "description": "Add a spend or income. amount_minor is paise; expenses may be sent as positive amounts with type=expense.", "inputSchema": obj(map[string]any{"account_id": str, "amount_minor": num, "type": str, "category": str, "note": str, "occurred_on": str}, "account_id", "amount_minor", "type")},
+		{"name": "add_transaction", "description": "Add a spend or income. amount_minor is paise; expenses may be sent as positive amounts with type=expense. Repeat the same client_id to avoid duplicates.", "inputSchema": obj(map[string]any{"account_id": str, "amount_minor": num, "type": str, "category": str, "note": str, "occurred_on": str, "client_id": str}, "account_id", "amount_minor", "type")},
 		{"name": "update_transaction", "description": "Edit or recategorize an existing transaction.", "inputSchema": obj(map[string]any{"id": str, "account_id": str, "amount_minor": num, "type": str, "category": str, "note": str, "occurred_on": str}, "id")},
 		{"name": "list_transactions", "description": "List transactions, optionally filtered by month, account, category, or type.", "inputSchema": obj(map[string]any{"month": str, "account_id": str, "category": str, "type": str})},
 		{"name": "preview_bank_checkin", "description": "Preview reconciliation for reported bank balances.", "inputSchema": obj(map[string]any{"balances": map[string]any{"type": "array"}}, "balances")},
@@ -150,6 +150,8 @@ func toolList() []map[string]any {
 		{"name": "check_affordability", "description": "Can I buy this? Returns post-purchase Safe-to-Spend, runway, and verdict.", "inputSchema": obj(map[string]any{"amount_minor": num}, "amount_minor")},
 		{"name": "get_net_worth", "description": "Net worth broken down by banks, cash, FDs/RDs, Indian stocks, US stocks, and liabilities.", "inputSchema": obj(map[string]any{})},
 		{"name": "list_deposits", "description": "List FDs and RDs with accrued and maturity values.", "inputSchema": obj(map[string]any{})},
+		{"name": "close_deposit", "description": "Close an FD or RD. Optionally credit a bank or cash account with the closed value.", "inputSchema": obj(map[string]any{"id": str, "closed_on": str, "closed_value_minor": num, "credit_account_id": str}, "id")},
+		{"name": "contribute_savings_goal", "description": "Add a contribution to a savings goal. Does not move account balances.", "inputSchema": obj(map[string]any{"id": str, "amount_minor": num}, "id", "amount_minor")},
 		{"name": "list_commitments", "description": "List monthly bills and EMIs with paid/unpaid status.", "inputSchema": obj(map[string]any{"month": str})},
 		{"name": "sync_broker", "description": "Sync Zerodha or INDmoney holdings into Finz.", "inputSchema": obj(map[string]any{"broker": str}, "broker")},
 		{"name": "refresh_market_prices", "description": "Refresh tracked stock quotes and the USD/INR FX rate.", "inputSchema": obj(map[string]any{})},
@@ -179,6 +181,7 @@ func (s *Server) callTool(ctx context.Context, name string, args map[string]any)
 			Category:    strArg(args, "category"),
 			Note:        strArg(args, "note"),
 			OccurredOn:  strArg(args, "occurred_on"),
+			ClientID:    strArg(args, "client_id"),
 		}
 		payload, err = s.Service.ApplyTransaction(ctx, t, true, nil)
 	case "update_transaction":
@@ -224,6 +227,15 @@ func (s *Server) callTool(ctx context.Context, name string, args map[string]any)
 		payload, err = s.Service.NetWorth(ctx)
 	case "list_deposits":
 		payload, err = s.Service.ListDeposits(ctx)
+	case "close_deposit":
+		var closed *int64
+		if _, ok := args["closed_value_minor"]; ok {
+			v := intArg(args, "closed_value_minor")
+			closed = &v
+		}
+		payload, err = s.Service.CloseDeposit(ctx, strArg(args, "id"), strArg(args, "closed_on"), closed, strArg(args, "credit_account_id"))
+	case "contribute_savings_goal":
+		payload, err = s.Service.ContributeGoal(ctx, strArg(args, "id"), intArg(args, "amount_minor"))
 	case "list_commitments":
 		payload, err = s.Store.ListCommitments(ctx, strArg(args, "month"))
 	case "sync_broker":
@@ -282,7 +294,7 @@ func intArg(args map[string]any, key string) int64 {
 		return i
 	default:
 		var i int64
-		fmt.Sscan(fmt.Sprint(v), &i)
+		_, _ = fmt.Sscan(fmt.Sprint(v), &i)
 		return i
 	}
 }
